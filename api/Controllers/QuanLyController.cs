@@ -25,9 +25,8 @@ public class QuanLyController : Controller
     [HttpGet("")]
     public async Task<IActionResult> TongQuan()
     {
-        var homNay = DateTime.Today;
-        var batDauUtc = homNay.ToUniversalTime();
-        var ketThucUtc = homNay.AddDays(1).ToUniversalTime();
+        var homNay = GioVietNam.HomNay();
+        var (batDauUtc, ketThucUtc) = GioVietNam.KhoangNgayUtc(homNay);
 
         var don = await LayDonTheoNgayAsync(homNay);
         var chuyens = don.SelectMany(d => d.Chuyens).ToList();
@@ -57,7 +56,7 @@ public class QuanLyController : Controller
     [HttpGet("don-hang")]
     public async Task<IActionResult> DonVaTuyen(string? ngay)
     {
-        var ngayXem = DateTime.Today;
+        var ngayXem = GioVietNam.HomNay();
         if (!string.IsNullOrWhiteSpace(ngay)
             && DateTime.TryParseExact(ngay, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var ngayDaChon))
         {
@@ -87,7 +86,7 @@ public class QuanLyController : Controller
     [HttpGet("don-hang/tao")]
     public async Task<IActionResult> TaoDonHang(string? ngay)
     {
-        var ngayXem = DateTime.Today;
+        var ngayXem = GioVietNam.HomNay();
         if (!string.IsNullOrWhiteSpace(ngay)
             && DateTime.TryParseExact(ngay, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var ngayDaChon))
         {
@@ -171,7 +170,11 @@ public class QuanLyController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> GanTaiXe(GanTaiXeForm form)
     {
-        var don = await _db.DonHangs.FirstOrDefaultAsync(d => d.Id == form.DonHangId);
+        await using var giaoDich = await _db.Database.BeginTransactionAsync();
+        var don = await _db.DonHangs
+            .FromSqlInterpolated($"SELECT * FROM [DonHangs] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {form.DonHangId}")
+            .AsNoTracking()
+            .SingleOrDefaultAsync();
         if (don is null) return NotFound();
 
         bool taiXeTonTai = await _db.Drivers.AnyAsync(d => d.Id == form.DriverId);
@@ -185,13 +188,19 @@ public class QuanLyController : Controller
             return View(form);
         }
 
-        _db.PhanCongChuyens.Add(new PhanCongChuyen
+        var daPhanCong = await _db.PhanCongChuyens.AnyAsync(p =>
+            p.DonHangId == don.Id && p.DriverId == form.DriverId);
+        if (!daPhanCong)
         {
-            DonHangId = form.DonHangId,
-            DriverId = form.DriverId,
-            TrangThai = TrangThaiChuyen.ChuaNhan
-        });
-        await _db.SaveChangesAsync();
+            _db.PhanCongChuyens.Add(new PhanCongChuyen
+            {
+                DonHangId = don.Id,
+                DriverId = form.DriverId,
+                TrangThai = TrangThaiChuyen.ChuaNhan
+            });
+            await _db.SaveChangesAsync();
+        }
+        await giaoDich.CommitAsync();
 
         return RedirectToAction(nameof(DonVaTuyen), new { ngay = don.NgayChay.ToString("yyyy-MM-dd") });
     }
@@ -199,9 +208,8 @@ public class QuanLyController : Controller
     [HttpGet("tai-xe")]
     public async Task<IActionResult> TaiXe()
     {
-        var homNay = DateTime.Today;
-        var batDauUtc = homNay.ToUniversalTime();
-        var ketThucUtc = homNay.AddDays(1).ToUniversalTime();
+        var homNay = GioVietNam.HomNay();
+        var (batDauUtc, ketThucUtc) = GioVietNam.KhoangNgayUtc(homNay);
 
         var taiXes = await _db.Drivers
             .AsNoTracking()
@@ -318,12 +326,46 @@ public class QuanLyController : Controller
         {
             foreach (var chuyen in don.Chuyens)
             {
-                chuyen.AnhOdoBatDauUrl = _anhLuuTru.TaoUrl(chuyen.AnhOdoBatDauPublicId);
-                chuyen.AnhOdoKetThucUrl = _anhLuuTru.TaoUrl(chuyen.AnhOdoKetThucPublicId);
+                if (!string.IsNullOrWhiteSpace(chuyen.AnhOdoBatDauPublicId))
+                    chuyen.AnhOdoBatDauUrl = Url.Action(nameof(XemAnhOdo), new { id = chuyen.PhanCongId, moc = "bat-dau" });
+                if (!string.IsNullOrWhiteSpace(chuyen.AnhOdoKetThucPublicId))
+                    chuyen.AnhOdoKetThucUrl = Url.Action(nameof(XemAnhOdo), new { id = chuyen.PhanCongId, moc = "ket-thuc" });
             }
         }
 
         return danhSach;
+    }
+
+    [HttpGet("anh-container/{id:int}")]
+    public async Task<IActionResult> XemAnhContainer(int id, CancellationToken huy)
+    {
+        var maAnh = await _db.ContainerRecords.AsNoTracking()
+            .Where(c => c.Id == id).Select(c => c.AnhPublicId).FirstOrDefaultAsync(huy);
+        return await TraAnhLuuTru(maAnh, "container", huy);
+    }
+
+    [HttpGet("anh-odo/{id:int}/{moc}")]
+    public async Task<IActionResult> XemAnhOdo(int id, string moc, CancellationToken huy)
+    {
+        if (moc is not ("bat-dau" or "ket-thuc")) return NotFound();
+        var maAnh = await _db.PhanCongChuyens.AsNoTracking()
+            .Where(c => c.Id == id)
+            .Select(c => moc == "bat-dau" ? c.AnhOdoBatDauPublicId : c.AnhOdoKetThucPublicId)
+            .FirstOrDefaultAsync(huy);
+        return await TraAnhLuuTru(maAnh, "odo", huy);
+    }
+
+    private async Task<IActionResult> TraAnhLuuTru(string? maAnh, string thuMuc, CancellationToken huy) =>
+        TraAnhHopLe(maAnh is null ? null : await _anhLuuTru.DocAnhAsync(maAnh, thuMuc, huy));
+
+    private IActionResult TraAnhHopLe(byte[]? anh, bool epodDaLuu = false)
+    {
+        var kieu = AnhAnToan.XacDinhKieu(anh, epodDaLuu);
+        if (anh is null || kieu is null) return NotFound();
+
+        Response.Headers.CacheControl = "private, no-store";
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return File(anh, kieu);
     }
 
     [HttpGet("don-hang/chu-ky/{id:int}")]
@@ -336,25 +378,18 @@ public class QuanLyController : Controller
             .Select(p => p.AnhChuKy)
             .FirstOrDefaultAsync();
 
-        if (anhChuyen is not null) return File(anhChuyen, "image/png");
+        if (anhChuyen is not null) return TraAnhHopLe(anhChuyen, epodDaLuu: true);
 
-        var don = await _db.DonHangs.AsNoTracking().FirstOrDefaultAsync(d => d.Id == id);
-        if (don?.AnhChuKyKhachHang is null) return NotFound();
-
-        return File(don.AnhChuKyKhachHang, don.AnhChuKyLoaiNoiDung ?? "image/png");
+        var anhCu = await _db.DonHangs.AsNoTracking().Where(d => d.Id == id)
+            .Select(d => d.AnhChuKyKhachHang).FirstOrDefaultAsync();
+        return TraAnhHopLe(anhCu, epodDaLuu: true);
     }
 
     [HttpGet("don-hang/anh-giao-hang/{phanCongId:int}")]
     public async Task<IActionResult> XemAnhGiaoHang(int phanCongId)
     {
-        var chuyen = await _db.PhanCongChuyens
-            .AsNoTracking()
-            .Where(p => p.Id == phanCongId && p.AnhGiaoHang != null)
-            .Select(p => new { p.AnhGiaoHang, p.AnhGiaoHangLoaiNoiDung })
-            .FirstOrDefaultAsync();
-
-        if (chuyen?.AnhGiaoHang is null) return NotFound();
-
-        return File(chuyen.AnhGiaoHang, chuyen.AnhGiaoHangLoaiNoiDung ?? "image/jpeg");
+        var anh = await _db.PhanCongChuyens.AsNoTracking().Where(p => p.Id == phanCongId)
+            .Select(p => p.AnhGiaoHang).FirstOrDefaultAsync();
+        return TraAnhHopLe(anh, epodDaLuu: true);
     }
 }
