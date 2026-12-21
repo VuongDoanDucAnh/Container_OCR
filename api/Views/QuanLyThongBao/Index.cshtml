@@ -5,104 +5,54 @@
 }
 
 <style>
-    .hop-chat { display: flex; gap: 16px; height: calc(100vh - 170px); min-height: 440px; }
-    .cot-danh-sach {
-        width: 320px;
-        flex-shrink: 0;
-        overflow-y: auto;
-        padding: 8px;
-        border-radius: 12px;
-        background: #fff;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
-    }
-    .muc-hoi-thoai { margin-bottom: 4px; padding: 10px 12px; border-radius: 8px; cursor: pointer; }
-    .muc-hoi-thoai:hover { background: var(--jade-nhat); }
-    .muc-hoi-thoai.dang-mo { background: var(--jade-nhat); border-left: 4px solid var(--jade); }
-    .muc-ten { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 14px; font-weight: 600; }
-    .muc-xem-truoc {
-        margin-top: 3px;
-        overflow: hidden;
-        color: var(--chu-phu);
-        font-size: 13px;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-    .dem-chua-doc {
-        min-width: 20px;
-        padding: 1px 7px;
-        border-radius: 999px;
-        background: #c62828;
-        color: #fff;
-        font-size: 12px;
-        text-align: center;
-    }
-    .nhan-canh-bao { padding: 1px 8px; border-radius: 999px; background: #ffebee; color: #c62828; font-size: 12px; }
-    .cot-chat {
-        display: flex;
-        flex-direction: column;
-        flex: 1;
-        min-width: 0;
-        overflow: hidden;
-        border-radius: 12px;
-        background: #fff;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
-    }
-    .chat-dau { padding: 14px 18px; border-bottom: 1px solid var(--vien); color: var(--jade-dam); font-weight: 600; }
-    .chat-tin {
-        display: flex;
-        flex-direction: column;
-        flex: 1;
-        min-height: 0;
-        overflow-y: auto;
-        padding: 16px 18px;
-        background: #f7fafa;
-    }
-    .tin { max-width: 70%; margin-bottom: 10px; padding: 9px 12px; border-radius: 12px; font-size: 14px; }
-    .tin-tai-xe { align-self: flex-start; border: 1px solid var(--vien); background: #fff; }
-    .tin-quan-ly { align-self: flex-end; background: var(--jade); color: #fff; }
-    .tin-noi-dung { white-space: pre-wrap; word-wrap: break-word; }
-    .tin-gio { margin-top: 4px; font-size: 11px; opacity: 0.7; }
-    .nhan-su-co { margin-bottom: 4px; color: #c62828; font-size: 12px; font-weight: 700; }
-    .chat-nhap { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--vien); }
+    .hop-chat { display: grid; grid-template-columns: minmax(250px, 30%) minmax(0, 1fr); height: clamp(500px, calc(100vh - 155px), 900px); gap: 16px; }
+    .cot-danh-sach, .cot-chat { display: flex; min-width: 0; min-height: 0; flex-direction: column; overflow: hidden; border: 1px solid var(--vien); border-radius: 8px; background: #fff; }
+    .hop-chat .chat-dau { display: flex; align-items: center; min-height: 54px; padding: 12px 16px; border-bottom: 1px solid var(--vien); font-size: 16px; }
+    .danh-sach-hoi-thoai { flex: 1; min-height: 0; overflow-y: auto; padding: 4px; }
+    .muc-hoi-thoai { display: block; width: 100%; padding: 12px; border: 0; border-bottom: 1px solid #e3e7ea; border-radius: 4px; background: #fff; color: var(--chu); font: inherit; text-align: left; cursor: pointer; }
+    .muc-hoi-thoai:hover { background: #f3f7fc; }
+    .muc-hoi-thoai:focus-visible { outline-offset: -3px; }
+    .muc-hoi-thoai.dang-mo { background: var(--xanh-nhat); }
+    .muc-ten { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+    .muc-hoi-thoai:has(.dem-chua-doc) .muc-ten { font-weight: 750; }
+    .muc-xem-truoc { display: block; margin-top: 3px; overflow: hidden; color: var(--chu-phu); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+    .dem-chua-doc { padding: 2px 6px; border-radius: 4px; background: var(--xanh-dam); color: #fff; font-size: 12px; font-weight: 650; }
+    .nhan-canh-bao { padding: 2px 6px; border-radius: 4px; background: #fce8e6; color: #a2231b; font-size: 12px; }
+    .chat-tin { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; gap: 10px; padding: 18px; background: #f5f7fa; }
+    .tin { max-width: min(75%, 620px); padding: 8px 12px; border: 1px solid transparent; border-radius: 7px; font-size: 14px; }
+    .tin-tai-xe { align-self: flex-start; border-color: #d9e0e7; background: #fff; }
+    .tin-quan-ly { align-self: flex-end; background: var(--xanh-nhat); }
+    .tin-noi-dung { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .tin-gio { margin-top: 4px; color: var(--chu-phu); font-size: 12px; font-variant-numeric: tabular-nums; }
+    .nhan-su-co { margin-bottom: 4px; color: #a2231b; font-size: 13px; font-weight: 700; }
+    .tin-anh { display: block; max-width: min(220px, 100%); height: auto; margin-bottom: 6px; border-radius: 4px; cursor: zoom-in; }
+    .chat-nhap { display: flex; align-items: end; gap: 10px; padding: 12px; border-top: 1px solid var(--vien); }
     .chat-nhap.an { display: none; }
-    .chat-nhap textarea {
-        flex: 1;
-        resize: none;
-        padding: 9px 10px;
-        border: 1px solid #b0bec5;
-        border-radius: 8px;
-        font-family: inherit;
-        font-size: 14px;
+    .chat-nhap textarea { flex: 1; width: 100%; resize: vertical; }
+    .chat-nhap button:disabled { opacity: .6; cursor: not-allowed; }
+    @@media (max-width: 850px) {
+        .hop-chat { height: auto; min-height: 0; grid-template-columns: minmax(0, 1fr); }
+        .danh-sach-hoi-thoai { max-height: 210px; }
+        .cot-chat { min-height: 460px; }
+        .chat-tin { max-height: 50vh; }
     }
-    .chat-nhap button {
-        padding: 0 20px;
-        border: 0;
-        border-radius: 8px;
-        background: var(--jade);
-        color: #fff;
-        font-weight: 600;
-        cursor: pointer;
-    }
-    .chat-nhap button:disabled { opacity: 0.6; cursor: default; }
 </style>
 
-<div class="tieu-de-trang">
-    <div>
-        <h1>Thông báo &amp; trao đổi với tài xế</h1>
-        <p class="phu">Tin nhắn và báo sự cố từ app tài xế, tự cập nhật mỗi 5 giây.</p>
-    </div>
-</div>
+<div class="tieu-de-trang"><h1>Thông báo</h1></div>
 
 <div class="hop-chat">
-    <div class="cot-danh-sach" id="danh-sach"></div>
-    <div class="cot-chat">
-        <div class="chat-dau" id="chat-dau">Chọn một tài xế để xem trao đổi</div>
-        <div class="chat-tin" id="khung-tin"></div>
+    <section class="cot-danh-sach" aria-labelledby="danh-sach-chat-title">
+        <h2 class="chat-dau" id="danh-sach-chat-title">Hội thoại tài xế</h2>
+        <div class="danh-sach-hoi-thoai" id="danh-sach"></div>
+    </section>
+    <section class="cot-chat" aria-labelledby="chat-dau">
+        <h2 class="chat-dau" id="chat-dau">Chọn tài xế để xem tin nhắn</h2>
+        <div class="chat-tin" id="khung-tin" role="log" aria-label="Tin nhắn"></div>
         <div class="chat-nhap an" id="khung-nhap">
-            <textarea id="o-nhap" rows="2" maxlength="1000" placeholder="Nhập tin nhắn (Enter để gửi, Shift+Enter xuống dòng)"></textarea>
-            <button type="button" id="nut-gui">Gửi</button>
+            <textarea class="o-nhap" id="o-nhap" rows="2" maxlength="1000" placeholder="Nhập tin nhắn" aria-label="Tin nhắn"></textarea>
+            <button class="nut-chinh" type="button" id="nut-gui">Gửi</button>
         </div>
-    </div>
+    </section>
 </div>
 
 <script>
@@ -129,12 +79,9 @@
         let danhSachHienTai = [];
 
         function dinhDangGio(iso) {
-            return new Date(iso).toLocaleString('vi-VN', {
-                hour: '2-digit',
-                minute: '2-digit',
-                day: '2-digit',
-                month: '2-digit'
-            });
+            const ngay = new Date(iso);
+            return ngay.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
+                ' · ' + ngay.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
         }
 
         async function layJson(url) {
@@ -151,6 +98,8 @@
 
         function veDanhSach(ds) {
             const viTriCuon = danhSachEl.scrollTop;
+            const idDangFocus = document.activeElement?.dataset.taiXe;
+            let mucCanFocus = null;
             danhSachEl.textContent = '';
 
             if (!ds || ds.length === 0) {
@@ -162,10 +111,16 @@
             }
 
             ds.forEach(function (d) {
-                const muc = document.createElement('div');
+                const muc = document.createElement('button');
+                muc.type = 'button';
+                muc.dataset.taiXe = String(d.driverId);
+                muc.setAttribute('aria-pressed', String(d.driverId === taiXeDangMo));
+                if (muc.dataset.taiXe === idDangFocus) {
+                    mucCanFocus = muc;
+                }
                 muc.className = 'muc-hoi-thoai' + (d.driverId === taiXeDangMo ? ' dang-mo' : '');
 
-                const dong1 = document.createElement('div');
+                const dong1 = document.createElement('span');
                 dong1.className = 'muc-ten';
 
                 const ten = document.createElement('span');
@@ -182,13 +137,13 @@
                 if (d.chuaDoc > 0) {
                     const dem = document.createElement('span');
                     dem.className = 'dem-chua-doc';
-                    dem.textContent = d.chuaDoc;
+                    dem.textContent = d.chuaDoc + ' chưa đọc';
                     dong1.appendChild(dem);
                 }
 
                 muc.appendChild(dong1);
 
-                const xemTruoc = document.createElement('div');
+                const xemTruoc = document.createElement('span');
                 xemTruoc.className = 'muc-xem-truoc';
                 if (d.tinCuoi) {
                     xemTruoc.textContent = (d.nguoiGuiCuoi === 'QuanLy' ? 'Bạn: ' : '') + d.tinCuoi;
@@ -205,6 +160,7 @@
             });
 
             danhSachEl.scrollTop = viTriCuon;
+            mucCanFocus?.focus({ preventScroll: true });
         }
 
         async function taiDanhSach() {
@@ -240,11 +196,8 @@
             if (t.anhBase64) {
                 const anh = document.createElement('img');
                 anh.src = 'data:' + (t.anhLoai || 'image/jpeg') + ';base64,' + t.anhBase64;
-                anh.style.maxWidth = '220px';
-                anh.style.borderRadius = '10px';
-                anh.style.display = 'block';
-                anh.style.marginBottom = '6px';
-                anh.style.cursor = 'zoom-in';
+                anh.className = 'tin-anh';
+                anh.alt = 'Ảnh đính kèm';
                 anh.addEventListener('click', function () {
                     window.open(anh.src, '_blank');
                 });
@@ -301,7 +254,7 @@
             sauId = 0;
             dangTaiTin = false;
             khungTinEl.textContent = '';
-            chatDauEl.textContent = 'Trao đổi với ' + ten;
+            chatDauEl.textContent = ten;
             khungNhapEl.classList.remove('an');
             veDanhSach(danhSachHienTai);
             oNhapEl.focus();

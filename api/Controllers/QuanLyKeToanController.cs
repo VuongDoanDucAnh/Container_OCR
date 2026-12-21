@@ -159,8 +159,8 @@ public class QuanLyKeToanController : Controller
     private async Task<KeToanViewModel> TaoViewModelAsync(string? tuNgay, string? denNgay)
     {
         var (tu, den) = XacDinhKhoangNgay(tuNgay, denNgay);
-        var tuUtc = tu.ToUniversalTime();
-        var denUtc = den.AddDays(1).ToUniversalTime();
+        var tuUtc = GioVietNam.KhoangNgayUtc(tu).TuUtc;
+        var denUtc = GioVietNam.KhoangNgayUtc(den).DenUtc;
 
         var dsLoaiHinh = await _db.LoaiHinhChuyens.AsNoTracking().OrderBy(l => l.Id).ToListAsync();
 
@@ -199,7 +199,7 @@ public class QuanLyKeToanController : Controller
 
     private static (DateTime Tu, DateTime Den) XacDinhKhoangNgay(string? tuNgay, string? denNgay)
     {
-        var homNay = DateTime.Today;
+        var homNay = GioVietNam.HomNay();
         int lechThu = homNay.DayOfWeek == DayOfWeek.Sunday ? 6 : (int)homNay.DayOfWeek - 1;
         var tu = homNay.AddDays(-lechThu);
         var den = homNay;

@@ -21,7 +21,8 @@ public class BaoCaoThangViewModel
     public DateTime Thang { get; set; }
     public List<BaoCaoThangXeItem> DanhSachXe { get; set; } = new();
 
-    public decimal TongLoiNhuan => DanhSachXe.Sum(x => x.LoiNhuan);
+    public decimal TongDoanhThu { get; set; }
+    public decimal TongLoiNhuan => TongDoanhThu - DanhSachXe.Sum(x => x.LuongTX) - DanhSachXe.Sum(x => x.TienDau);
     public decimal BinhQuanSoChuyen => DanhSachXe.Count == 0 ? 0 : (decimal)DanhSachXe.Sum(x => x.SoChuyen) / DanhSachXe.Count;
     public decimal BinhQuanLoiNhuanChuyen => DanhSachXe.Count == 0 ? 0 : DanhSachXe.Average(x => x.LoiNhuanBinhQuanChuyen);
     public decimal BinhQuanTyLeLuong => DanhSachXe.Count == 0 ? 0 : DanhSachXe.Average(x => x.TyLeLuongTrenDoanhThu);
