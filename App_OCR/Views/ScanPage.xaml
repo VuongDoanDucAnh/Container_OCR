@@ -1,54 +1,75 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="App_OCR.ScanPage"
-             Title="Chụp hình"
-             BackgroundColor="Black">
+             x:Class="App_OCR.ScanPage" Title="Quét container" BackgroundColor="{StaticResource Surface}">
+    <ScrollView x:Name="TrangQuet" SafeAreaEdges="All">
+        <VerticalStackLayout Padding="20,16,20,32" Spacing="16">
+            <Label Text="Quét container" Style="{StaticResource Headline}" SemanticProperties.HeadingLevel="Level1" />
 
-    <Grid>
-        <Image x:Name="ImgPreview" Aspect="AspectFit" BackgroundColor="Black" />
+            <VerticalStackLayout Spacing="4">
+                <Label Text="Loại hình chuyến" Style="{StaticResource FieldLabel}" />
+                <Picker x:Name="PkLoaiHinh" Title="Chọn loại hình" SemanticProperties.Hint="Loại hình chuyến" />
+                <Label Text="Bãi, cảng" Style="{StaticResource FieldLabel}" Margin="0,4,0,0" />
+                <Entry x:Name="EdDiaDiem" Placeholder="Nhập địa điểm" SemanticProperties.Hint="Địa điểm bãi hoặc cảng" ReturnType="Done" />
+            </VerticalStackLayout>
 
-        <VerticalStackLayout x:Name="VslChoAnh" VerticalOptions="Center" HorizontalOptions="Center" Spacing="10" Padding="40,0">
-            <Label Text="📦" FontSize="56" TextColor="White" Opacity="0.5" HorizontalOptions="Center" />
-            <Label Text="Chưa có ảnh, hãy chụp hoặc chọn ảnh container" FontSize="14" TextColor="White" Opacity="0.6"
-                   HorizontalOptions="Center" HorizontalTextAlignment="Center" />
+            <VerticalStackLayout Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                    <Label Text="Ảnh container" Style="{StaticResource Title}" VerticalOptions="Center" SemanticProperties.HeadingLevel="Level2" />
+                    <Button x:Name="BtnChupLai" Grid.Column="1" Text="Bỏ chọn ảnh" IsVisible="False"
+                            Style="{StaticResource SecondaryAction}" Clicked="BtnChupLai_Clicked" />
+                </Grid>
+                <Border BackgroundColor="{StaticResource PhotoSurface}" Stroke="{StaticResource FieldOutline}" Padding="0">
+                    <Grid HeightRequest="164">
+                        <Grid.Triggers>
+                            <DataTrigger TargetType="Grid" Binding="{Binding Source={x:Reference VslChoAnh}, Path=IsVisible}" Value="False">
+                                <Setter Property="HeightRequest" Value="228" />
+                            </DataTrigger>
+                        </Grid.Triggers>
+                        <Image x:Name="ImgPreview" Aspect="AspectFit" SemanticProperties.Description="Ảnh container đã chọn" />
+                        <VerticalStackLayout x:Name="VslChoAnh" VerticalOptions="Center" Padding="16,0" Spacing="8">
+                            <Image Source="tab_chuphinh.png" WidthRequest="32" HeightRequest="32" HorizontalOptions="Center" />
+                            <Label Text="Chụp rõ mã trên vỏ container" HorizontalTextAlignment="Center" TextColor="{StaticResource Gray600}" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+                <Button x:Name="BtnGuiAnh" Text="Gửi ảnh nhận dạng" IsVisible="False" Clicked="BtnGuiAnh_Clicked" />
+                <Grid ColumnDefinitions="Auto,*">
+                    <ActivityIndicator x:Name="LoadingScan" IsRunning="False" IsVisible="False" Margin="0,0,8,0"
+                                       WidthRequest="20" HeightRequest="20" Color="{StaticResource StatusRunText}" />
+                    <Label x:Name="LblKetQua" Grid.Column="1" Text="" VerticalOptions="Center" TextColor="{StaticResource Gray900}">
+                        <Label.Triggers>
+                            <Trigger TargetType="Label" Property="Text" Value="">
+                                <Setter Property="IsVisible" Value="False" />
+                            </Trigger>
+                            <DataTrigger TargetType="Label" Binding="{Binding Source={x:Reference LoadingScan}, Path=IsRunning}" Value="True">
+                                <Setter Property="TextColor" Value="{StaticResource StatusRunText}" />
+                            </DataTrigger>
+                        </Label.Triggers>
+                    </Label>
+                </Grid>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button x:Name="BtnChupAnh" Text="Chụp ảnh" Clicked="BtnChupAnh_Clicked" />
+                    <Button x:Name="BtnChonThuVien" Grid.Column="1" Text="Chọn từ thư viện"
+                            Style="{StaticResource SecondaryAction}" Clicked="BtnChonThuVien_Clicked" />
+                </Grid>
+            </VerticalStackLayout>
+
+            <BoxView HeightRequest="1" />
+            <VerticalStackLayout Spacing="8">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                        <Label Text="Đồng bộ ảnh" Style="{StaticResource Title}" SemanticProperties.HeadingLevel="Level2" />
+                        <Border x:Name="BrdChoGui" HorizontalOptions="Start" Padding="8,3" IsVisible="False"
+                                BackgroundColor="{StaticResource StatusWaitBg}" StrokeThickness="0">
+                            <Label x:Name="LblSoChoGui" Text="Chờ gửi: 0" FontFamily="BeVietnamSemibold" FontSize="13"
+                                   TextColor="{StaticResource StatusWaitText}" />
+                        </Border>
+                    </VerticalStackLayout>
+                    <Button x:Name="BtnDongBoNgay" Grid.Column="1" VerticalOptions="Center" Text="Đồng bộ ngay"
+                            Style="{StaticResource SecondaryAction}" Clicked="BtnDongBoNgay_Clicked" />
+                </Grid>
+            </VerticalStackLayout>
         </VerticalStackLayout>
-
-        <HorizontalStackLayout VerticalOptions="Start" HorizontalOptions="End" Margin="16" Spacing="8">
-            <Border x:Name="BrdChoGui" StrokeShape="RoundRectangle 14" BackgroundColor="#E65100" Padding="10,4" IsVisible="False">
-                <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
-                    <Label Text="⏳" FontSize="12" VerticalOptions="Center" />
-                    <Label x:Name="LblSoChoGui" Text="Chờ gửi: 0" FontSize="12" TextColor="White" FontAttributes="Bold" VerticalOptions="Center" />
-                </HorizontalStackLayout>
-            </Border>
-
-            <Button x:Name="BtnDongBoNgay" Text="Đồng bộ ngay" BackgroundColor="#00695C" TextColor="White"
-                    FontSize="12" HeightRequest="32" CornerRadius="16" Padding="12,0" Clicked="BtnDongBoNgay_Clicked" />
-        </HorizontalStackLayout>
-
-        <ActivityIndicator x:Name="LoadingScan" IsRunning="False" IsVisible="False" Color="White" Scale="1.5"
-                           VerticalOptions="Center" HorizontalOptions="Center" />
-
-        <Grid VerticalOptions="End" BackgroundColor="#CC001410" Padding="20,16,20,28"
-              RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="12">
-
-            <Label Grid.Row="0" x:Name="LblKetQua" Text="" FontSize="13" TextColor="White"
-                   HorizontalOptions="Center" HorizontalTextAlignment="Center" />
-
-            <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="18" HorizontalOptions="Center">
-                <Button Grid.Column="0" x:Name="BtnChonThuVien" Text="🖼" FontSize="20" WidthRequest="52" HeightRequest="52"
-                        CornerRadius="26" Padding="0" BackgroundColor="#33FFFFFF" TextColor="White" Clicked="BtnChonThuVien_Clicked" />
-                <Button Grid.Column="1" x:Name="BtnChupAnh" Text="" WidthRequest="70" HeightRequest="70" CornerRadius="35"
-                        Padding="0" BackgroundColor="White" BorderColor="#33FFFFFF" BorderWidth="4" Clicked="BtnChupAnh_Clicked" />
-                <Button Grid.Column="2" x:Name="BtnChupLai" Text="↺" FontSize="22" WidthRequest="52" HeightRequest="52"
-                        CornerRadius="26" Padding="0" BackgroundColor="#33FFFFFF" TextColor="White" IsVisible="False" Clicked="BtnChupLai_Clicked" />
-            </Grid>
-
-            <Picker Grid.Row="2" x:Name="PkLoaiHinh" Title="Loại hình chuyến"
-                    TitleColor="#80CBC4" TextColor="White" BackgroundColor="Transparent" />
-
-            <Entry Grid.Row="3" x:Name="EdDiaDiem" Placeholder="Địa điểm bãi / cảng"
-                   PlaceholderColor="#80CBC4" TextColor="White" BackgroundColor="#22FFFFFF" HeightRequest="40" Margin="0,0,0,4" />
-        </Grid>
-    </Grid>
+    </ScrollView>
 </ContentPage>

@@ -24,8 +24,8 @@ public class QuanLyChiPhiController : Controller
     public async Task<IActionResult> ChiPhi(string? tuNgay, string? denNgay)
     {
         var (tu, den) = XacDinhKhoangNgay(tuNgay, denNgay);
-        var tuUtc = tu.ToUniversalTime();
-        var denUtc = den.AddDays(1).ToUniversalTime();
+        var tuUtc = GioVietNam.KhoangNgayUtc(tu).TuUtc;
+        var denUtc = GioVietNam.KhoangNgayUtc(den).DenUtc;
 
         var ds = await _db.ChiPhiPhatSinhs
             .AsNoTracking()
@@ -113,8 +113,8 @@ public class QuanLyChiPhiController : Controller
         }
 
         var (tu, den) = XacDinhKhoangNgay(tuNgay, denNgay);
-        var tuUtc = tu.ToUniversalTime();
-        var denUtc = den.AddDays(1).ToUniversalTime();
+        var tuUtc = GioVietNam.KhoangNgayUtc(tu).TuUtc;
+        var denUtc = GioVietNam.KhoangNgayUtc(den).DenUtc;
 
         var dsCanGiai = await _db.ChiPhiPhatSinhs
             .Where(c => c.DriverId == driverId
@@ -148,7 +148,7 @@ public class QuanLyChiPhiController : Controller
 
     private static (DateTime Tu, DateTime Den) XacDinhKhoangNgay(string? tuNgay, string? denNgay)
     {
-        var homNay = DateTime.Today;
+        var homNay = GioVietNam.HomNay();
         int lechThu = homNay.DayOfWeek == DayOfWeek.Sunday ? 6 : (int)homNay.DayOfWeek - 1;
         var tu = homNay.AddDays(-lechThu);
         var den = homNay;

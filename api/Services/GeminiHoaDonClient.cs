@@ -8,7 +8,7 @@ namespace DoAnOlympics.Api.Services;
 
 public interface IGeminiHoaDonClient
 {
-    Task<DocHoaDonKetQuaAi> DocHoaDonAsync(byte[] anhBytes, string contentType);
+    Task<DocHoaDonKetQuaAi> DocHoaDonAsync(byte[] anhBytes, string contentType, CancellationToken huy);
 }
 
 public class GeminiHoaDonClient : IGeminiHoaDonClient
@@ -50,8 +50,9 @@ public class GeminiHoaDonClient : IGeminiHoaDonClient
         _model = config["Gemini:VisionModel"] ?? config["Gemini:Model"] ?? "gemini-3.6-flash";
     }
 
-    public async Task<DocHoaDonKetQuaAi> DocHoaDonAsync(byte[] anhBytes, string contentType)
+    public async Task<DocHoaDonKetQuaAi> DocHoaDonAsync(byte[] anhBytes, string contentType, CancellationToken huy)
     {
+        huy.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(_apiKey))
         {
             throw new InvalidOperationException("Chưa cấu hình Gemini:ApiKey");
@@ -96,22 +97,20 @@ public class GeminiHoaDonClient : IGeminiHoaDonClient
         };
         request.Headers.Add("x-goog-api-key", _apiKey);
 
-        var response = await _http.SendAsync(request);
+        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, huy);
 
         if (!response.IsSuccessStatusCode)
         {
-            var noiDungLoi = await response.Content.ReadAsStringAsync();
             throw new HttpRequestException(
-                $"Lỗi gọi Gemini Vision: {(int)response.StatusCode} {CatNgan(noiDungLoi)}",
+                $"Lỗi gọi Gemini Vision: {(int)response.StatusCode}",
                 null,
                 response.StatusCode);
         }
 
-        var rawJson = await response.Content.ReadAsStringAsync();
+        var rawJson = await response.Content.ReadAsStringAsync(huy);
+        huy.ThrowIfCancellationRequested();
         return ParseGeminiResponse(rawJson);
     }
-
-    private static string CatNgan(string chuoi) => chuoi.Length <= 300 ? chuoi : chuoi[..300] + "...";
 
     private static DocHoaDonKetQuaAi ParseGeminiResponse(string rawJson)
     {

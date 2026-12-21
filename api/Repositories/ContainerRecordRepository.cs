@@ -32,7 +32,7 @@ public class ContainerRecordRepository : IContainerRecordRepository
 
     public Task<ContainerRecord?> TimBanGhiTrungAsync(string maContainer, DateTime tuUtc, DateTime denUtc) =>
         _db.ContainerRecords
-            .Where(c => c.MaContainer == maContainer && c.ChecksumHopLe
+            .Where(c => c.MaContainer.Replace(" ", "").Trim().ToUpper() == maContainer && c.ChecksumHopLe
                 && c.ThoiGianQuet >= tuUtc && c.ThoiGianQuet < denUtc)
             .OrderByDescending(c => c.ThoiGianQuet)
             .FirstOrDefaultAsync();

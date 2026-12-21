@@ -29,7 +29,7 @@
             <option value="">-- Chọn tài xế --</option>
             @foreach (var d in dsTaiXe)
             {
-                @Html.Raw($"<option value=\"{d.Id}\">{d.MaTaiXe} - {d.HoTen}</option>")
+                <option value="@d.Id">@d.MaTaiXe - @d.HoTen</option>
             }
         </select>
 

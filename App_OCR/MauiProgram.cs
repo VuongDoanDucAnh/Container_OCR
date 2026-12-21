@@ -6,6 +6,9 @@ namespace App_OCR
     {
         public static MauiApp CreateMauiApp()
         {
+#if !DEBUG
+            ApiCauHinh.KiemTraDiaChiPhatHanh(ApiCauHinh.DiaChiApi);
+#endif
             var builder = MauiApp.CreateBuilder();
             builder
                 .UseMauiApp<App>()

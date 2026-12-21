@@ -46,13 +46,13 @@ public class QuanLyBaoCaoController : Controller
         }
         else
         {
-            var homNay = DateTime.Today;
+            var homNay = GioVietNam.HomNay();
             dauThang = new DateTime(homNay.Year, homNay.Month, 1);
         }
 
         var cuoiThang = dauThang.AddMonths(1);
-        var dauThangUtc = dauThang.ToUniversalTime();
-        var cuoiThangUtc = cuoiThang.ToUniversalTime();
+        var dauThangUtc = GioVietNam.KhoangNgayUtc(dauThang).TuUtc;
+        var cuoiThangUtc = GioVietNam.KhoangNgayUtc(cuoiThang).TuUtc;
 
         var taiXes = await _db.Drivers
             .AsNoTracking()
@@ -94,7 +94,17 @@ public class QuanLyBaoCaoController : Controller
             SoChuyen = chuyenHoanThanh.Count(d => d == tx.Id)
         }).ToList();
 
-        return new BaoCaoThangViewModel { Thang = dauThang, DanhSachXe = danhSach };
+        var taiXeTrongBaoCao = taiXes.Select(tx => tx.Id).ToHashSet();
+        var tongDoanhThu = donHangTrongThang
+            .Where(d => d.TaiXeIds.Any(taiXeTrongBaoCao.Contains))
+            .Sum(d => d.DoanhThu);
+
+        return new BaoCaoThangViewModel
+        {
+            Thang = dauThang,
+            DanhSachXe = danhSach,
+            TongDoanhThu = tongDoanhThu
+        };
     }
 
     private static byte[] TaoFileExcel(BaoCaoThangViewModel vm)

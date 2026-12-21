@@ -1,4 +1,6 @@
 ﻿@model DonVaTuyenViewModel
+@using Microsoft.Extensions.Configuration
+@inject IConfiguration CauHinh
 @{
     ViewData["Trang"] = "don";
     ViewData["TieuDe"] = "Đơn hàng và tuyến";
@@ -6,97 +8,95 @@
     var truoc = Model.Ngay.AddDays(-1).ToString("yyyy-MM-dd");
     var sau = Model.Ngay.AddDays(1).ToString("yyyy-MM-dd");
     var hienTai = Model.Ngay.ToString("yyyy-MM-dd");
+    var nguongLech = CauHinh.GetValue("KiemSoat:NguongLechQuangDuongPhanTram", KiemSoatChuyen.NguongLechQuangDuongMacDinh);
 }
+
+<style>
+    .bang-don { min-width: 870px; }
+    .bang-don .cot-don { min-width: 150px; }
+    .bang-don .cot-tai-xe { min-width: 170px; }
+    .bang-don .cot-lich { min-width: 150px; }
+    .don-phu { margin-top: 4px; }
+    .don-chi-tiet { margin-top: 4px; }
+    .don-chi-tiet summary { color: var(--xanh); cursor: pointer; }
+    .don-chi-tiet[open] summary { margin-bottom: 4px; }
+    .dong-doanh-thu { display: flex; gap: 6px; align-items: center; }
+    .dong-doanh-thu .o-hien-thi { width: 132px; }
+    .o-hien-thi { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 7px; min-width: 0; }
+    .o-hien-thi input { min-width: 0; width: 100%; }
+    .o-hien-thi .gia-tri-hien-thi { display: none; position: absolute; top: 50%; left: 11px; transform: translateY(-50%); pointer-events: none; font-weight: 400; }
+    .o-hien-thi.co-gia-tri:not(:focus-within) .gia-tri-hien-thi { display: block; }
+    .o-hien-thi.co-gia-tri:not(:focus-within) input { color: transparent; }
+    .o-hien-thi.co-gia-tri:not(:focus-within) input::-webkit-datetime-edit { opacity: 0; }
+    .o-hien-thi .don-vi { white-space: nowrap; }
+    .o-hien-thi.co-gia-tri:not(:focus-within) .don-vi { visibility: hidden; }
+    .ngay-don { margin: 0; }
+</style>
 
 <div class="tieu-de-trang">
     <div>
         <h1>Đơn hàng &amp; tuyến đường</h1>
         <p class="phu">@Model.Ngay.ToString("dddd, dd/MM/yyyy", vn) · @Model.Don.Count đơn</p>
     </div>
-    <form method="get" action="/quanly/don-hang" class="bo-loc-ngay">
-        <a class="nut-phu" href="/quanly/don-hang?ngay=@truoc">‹ Hôm trước</a>
-        <input type="date" name="ngay" value="@hienTai" onchange="this.form.submit()" />
-        <a class="nut-phu" href="/quanly/don-hang?ngay=@sau">Hôm sau ›</a>
-        <a class="nut-phu" href="/quanly/don-hang">Hôm nay</a>
+    <div class="nhom-nut">
         <a class="nut-phu" href="/quanly/don-hang/nhap-excel">Nhập từ Excel</a>
-        <a class="nut-phu" href="/quanly/don-hang/tao?ngay=@hienTai" style="background:var(--jade);color:white;">+ Tạo đơn mới</a>
+        <a class="nut-chinh" href="/quanly/don-hang/tao?ngay=@hienTai">Tạo đơn mới</a>
+    </div>
+</div>
+
+<div class="khung">
+    <form method="get" action="/quanly/don-hang" class="bo-loc-ngay ngay-don">
+        <div class="truong">
+            <label for="ngay-don">Ngày chạy</label>
+            <span class="o-hien-thi" data-hien-thi-gia-tri>
+                <input type="date" id="ngay-don" name="ngay" value="@hienTai" />
+                <span class="gia-tri-hien-thi" aria-hidden="true"></span>
+            </span>
+        </div>
+        <button type="submit" class="nut-chinh">Xem theo ngày</button>
+        <a class="nut-phu" href="/quanly/don-hang?ngay=@truoc">Hôm trước</a>
+        <a class="nut-phu" href="/quanly/don-hang?ngay=@sau">Hôm sau</a>
+        <a class="nut-phu" href="/quanly/don-hang">Hôm nay</a>
     </form>
 </div>
 
 @if (Model.Don.Count == 0)
 {
     <div class="khung">
-        <p class="rong">Không có đơn nào trong ngày này.</p>
+        <p class="rong">Chưa có đơn trong ngày đã chọn. Chọn ngày khác hoặc tạo đơn mới.</p>
     </div>
 }
 else
 {
-    <div class="khung">
+    <section class="khung" aria-labelledby="danh-sach-don-title">
         <div class="khung-dau">
-            <h2>Tổng hợp theo tuyến</h2>
+            <h2 id="danh-sach-don-title">Danh sách đơn</h2>
+            <span class="nho">@Model.Don.Count đơn</span>
         </div>
-        <div class="cuon-ngang">
-            <table class="bang">
+        <div class="cuon-ngang" tabindex="0" role="region" aria-label="Danh sách đơn, có thể cuộn ngang">
+            <table class="bang bang-don">
                 <thead>
                     <tr>
-                        <th>Tuyến</th>
-                        <th>Lộ trình</th>
-                        <th>Khoảng cách</th>
-                        <th>Số đơn</th>
-                        <th>Đang chạy</th>
-                        <th>Hoàn thành</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var t in Model.TheoTuyen)
-                    {
-                        <tr>
-                            <td><strong>@t.TenTuyen</strong></td>
-                            <td>@t.DiemDi → @t.DiemDen</td>
-                            <td>@t.KhoangCachKm km</td>
-                            <td>@t.SoDon</td>
-                            <td>@t.SoDangChay</td>
-                            <td>@t.SoHoanThanh</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <div class="khung">
-        <div class="khung-dau">
-            <h2>Danh sách đơn</h2>
-        </div>
-        <div class="cuon-ngang">
-            <table class="bang">
-                <thead>
-                    <tr>
-                        <th>Mã đơn</th>
-                        <th>Khách hàng</th>
-                        <th>Tuyến</th>
-                        <th>Loại hàng</th>
-                        <th>Tài xế phụ trách</th>
-                        <th>Doanh thu</th>
-                        <th>Chữ ký</th>
-                        <th>Ghi chú</th>
+                        <th scope="col" class="cot-don">Đơn hàng</th>
+                        <th scope="col" class="cot-tai-xe">Tài xế &amp; trạng thái</th>
+                        <th scope="col" class="cot-lich">Tuyến &amp; loại hàng</th>
+                        <th scope="col">Doanh thu</th>
+                        <th scope="col">Chữ ký &amp; ghi chú</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach (var d in Model.Don)
                     {
                         <tr>
-                            <td><strong>@d.MaDon</strong></td>
-                            <td>@d.TenKhachHang</td>
                             <td>
-                                <div>@d.TenTuyen</div>
-                                <div class="nho">@d.DiemDi → @d.DiemDen · @d.KhoangCachKm km</div>
+                                <strong class="ma-don">@d.MaDon</strong>
+                                <div class="nho don-phu">@d.TenKhachHang</div>
                             </td>
-                            <td>@d.LoaiHang</td>
                             <td>
                                 @if (d.ChuaPhanCong)
                                 {
                                     <span class="huy-hieu khong">Chưa phân công</span>
+                                    <div class="don-phu"><a class="lien-ket-viec nho" href="/quanly/don-hang/gan-tai-xe/@d.Id" aria-label="Gán tài xế cho đơn @d.MaDon">Gán tài xế</a></div>
                                 }
                                 else
                                 {
@@ -105,84 +105,92 @@ else
                                         <div class="dong-chuyen">
                                             <div>@c.MaTaiXe - @c.HoTenTaiXe</div>
                                             <span class="huy-hieu @NhanHienThi.LopCss(c.TrangThai)">@NhanHienThi.TrangThai(c.TrangThai)</span>
-                                            @if (c.MaContainerDaQuet.Count > 0)
+                                            @if (c.MaContainerDaQuet.Count > 0 || !string.IsNullOrWhiteSpace(c.NguoiKyTen) || c.CoAnhGiaoHang || c.OdoBatDau.HasValue || c.OdoKetThuc.HasValue || !string.IsNullOrWhiteSpace(c.AnhOdoBatDauUrl) || !string.IsNullOrWhiteSpace(c.AnhOdoKetThucUrl))
                                             {
-                                                <div class="nho">Đã quét: @string.Join(", ", c.MaContainerDaQuet)</div>
-                                            }
-                                            @if (!string.IsNullOrWhiteSpace(c.NguoiKyTen))
-                                            {
-                                                <div class="nho">Người ký nhận: @c.NguoiKyTen</div>
-                                            }
-                                            @if (c.CoAnhGiaoHang)
-                                            {
-                                                <div class="nho">
-                                                    <a href="/quanly/don-hang/anh-giao-hang/@c.PhanCongId" target="_blank">📄 Xem ảnh giao hàng</a>
-                                                </div>
-                                            }
-                                            @if (c.OdoBatDau.HasValue || c.OdoKetThuc.HasValue)
-                                            {
-                                                <div class="nho">
-                                                    ODO: @(c.OdoBatDau.HasValue ? c.OdoBatDau.Value.ToString("N0", vn) : "?") → @(c.OdoKetThuc.HasValue ? c.OdoKetThuc.Value.ToString("N0", vn) : "?")
-                                                </div>
-                                            }
-                                            @if (c.KmThucChay.HasValue)
-                                            {
-                                                var lechPhanTram = d.KhoangCachKm > 0
-                                                    ? Math.Abs(c.KmThucChay.Value - d.KhoangCachKm) / d.KhoangCachKm * 100
-                                                    : 0;
-                                                <div class="nho">
-                                                    Thực chạy @c.KmThucChay.Value.ToString("N0", vn) km (tuyến @d.KhoangCachKm km)
-                                                    @if (lechPhanTram > 30)
+                                                <details class="don-chi-tiet">
+                                                    <summary class="nho">Chi tiết chuyến</summary>
+                                                    @if (c.MaContainerDaQuet.Count > 0)
                                                     {
-                                                        <span class="huy-hieu cho">Lệch @lechPhanTram.ToString("0")%</span>
+                                                        <div class="nho">Đã quét: @string.Join(", ", c.MaContainerDaQuet)</div>
                                                     }
-                                                </div>
-                                            }
-                                            @if (!string.IsNullOrWhiteSpace(c.AnhOdoBatDauUrl) || !string.IsNullOrWhiteSpace(c.AnhOdoKetThucUrl))
-                                            {
-                                                <div class="nho">
-                                                    @if (!string.IsNullOrWhiteSpace(c.AnhOdoBatDauUrl))
+                                                    @if (!string.IsNullOrWhiteSpace(c.NguoiKyTen))
                                                     {
-                                                        <a href="@c.AnhOdoBatDauUrl" target="_blank">📷 ODO đầu</a>
+                                                        <div class="nho">Người ký nhận: @c.NguoiKyTen</div>
                                                     }
-                                                    @if (!string.IsNullOrWhiteSpace(c.AnhOdoKetThucUrl))
+                                                    @if (c.CoAnhGiaoHang)
                                                     {
-                                                        <a href="@c.AnhOdoKetThucUrl" target="_blank">📷 ODO cuối</a>
+                                                        <div class="nho">
+                                                            <a href="/quanly/don-hang/anh-giao-hang/@c.PhanCongId" target="_blank" rel="noopener">Xem ảnh giao hàng</a>
+                                                        </div>
                                                     }
-                                                </div>
+                                                    @if (c.OdoBatDau.HasValue || c.OdoKetThuc.HasValue)
+                                                    {
+                                                        <div class="nho">
+                                                            ODO: @(c.OdoBatDau.HasValue ? c.OdoBatDau.Value.ToString("N0", vn) : "?") → @(c.OdoKetThuc.HasValue ? c.OdoKetThuc.Value.ToString("N0", vn) : "?")
+                                                        </div>
+                                                    }
+                                                    @if (c.KmThucChay.HasValue)
+                                                    {
+                                                        var kmKhuHoi = d.KhoangCachKm * 2;
+                                                        var lechPhanTram = kmKhuHoi > 0
+                                                            ? Math.Abs(c.KmThucChay.Value - kmKhuHoi) / kmKhuHoi * 100
+                                                            : 0;
+                                                        <div class="nho">
+                                                            Thực chạy @c.KmThucChay.Value.ToString("N0", vn) km · Khứ hồi @kmKhuHoi.ToString("0.##", vn) km
+                                                            @if (kmKhuHoi > 0 && lechPhanTram > nguongLech)
+                                                            {
+                                                                <span class="huy-hieu cho">Lệch @lechPhanTram.ToString("0.#", vn)%</span>
+                                                            }
+                                                        </div>
+                                                    }
+                                                    @if (!string.IsNullOrWhiteSpace(c.AnhOdoBatDauUrl) || !string.IsNullOrWhiteSpace(c.AnhOdoKetThucUrl))
+                                                    {
+                                                        <div class="nho">
+                                                            @if (!string.IsNullOrWhiteSpace(c.AnhOdoBatDauUrl))
+                                                            {
+                                                                <a href="@c.AnhOdoBatDauUrl" target="_blank" rel="noopener">Ảnh ODO đầu</a>
+                                                            }
+                                                            @if (!string.IsNullOrWhiteSpace(c.AnhOdoKetThucUrl))
+                                                            {
+                                                                <a href="@c.AnhOdoKetThucUrl" target="_blank" rel="noopener">Ảnh ODO cuối</a>
+                                                            }
+                                                        </div>
+                                                    }
+                                                </details>
                                             }
                                         </div>
                                     }
                                 }
                             </td>
                             <td>
-                                <form method="post" action="/quanly/don-hang/doanh-thu/@d.Id" style="display:flex;gap:6px;align-items:center">
+                                <strong>@d.TenTuyen</strong>
+                                <div class="nho don-phu">@d.DiemDi → @d.DiemDen · @d.KhoangCachKm km</div>
+                                <div class="don-phu">@d.LoaiHang</div>
+                            </td>
+                            <td>
+                                <form method="post" action="/quanly/don-hang/doanh-thu/@d.Id" class="dong-doanh-thu">
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="ngay" value="@hienTai" />
-                                    <input type="number" name="doanhThu" value="@d.DoanhThu" step="1000" min="0"
-                                           style="width:110px;padding:6px;border:1px solid #b0bec5;border-radius:6px;font-size:12px;" />
-                                    <button type="submit" class="nut-phu" style="padding:5px 8px;font-size:11px;">Lưu</button>
+                                    <span class="o-hien-thi" data-hien-thi-gia-tri>
+                                        <input type="number" class="o-nhap" name="doanhThu" value="@d.DoanhThu" step="1000" min="0" aria-label="Doanh thu đơn @d.MaDon theo đồng" />
+                                        <span class="gia-tri-hien-thi" aria-hidden="true"></span>
+                                        <span class="nho don-vi" aria-hidden="true">đ</span>
+                                    </span>
+                                    <button type="submit" class="nut-phu" aria-label="Lưu doanh thu đơn @d.MaDon">Lưu</button>
                                 </form>
                             </td>
                             <td>
                                 @if (d.CoChuKy)
                                 {
-                                    <a class="nut-phu" href="/quanly/don-hang/chu-ky/@d.Id" target="_blank" style="padding:4px 8px;font-size:12px;text-decoration:none;">
-                                        📝 Xem chữ ký
-                                    </a>
+                                    <a class="lien-ket-viec" href="/quanly/don-hang/chu-ky/@d.Id" target="_blank" rel="noopener">Xem chữ ký</a>
                                 }
                                 else
                                 {
-                                    <span style="color:#94a3b8;font-size:13px;">Chưa ký</span>
+                                    <span class="nho">Chưa ký</span>
                                 }
-                            </td>
-                            <td>
-                                @(string.IsNullOrWhiteSpace(d.GhiChu) ? "-" : d.GhiChu)
-                                @if (d.ChuaPhanCong)
+                                @if (!string.IsNullOrWhiteSpace(d.GhiChu))
                                 {
-                                    <div class="nho" style="margin-top:6px">
-                                        <a class="nut-phu" href="/quanly/don-hang/gan-tai-xe/@d.Id">+ Gán tài xế</a>
-                                    </div>
+                                    <div class="don-phu">@d.GhiChu</div>
                                 }
                             </td>
                         </tr>
@@ -190,5 +198,61 @@ else
                 </tbody>
             </table>
         </div>
-    </div>
+    </section>
+
+    <details class="khung">
+        <summary>Tổng hợp theo tuyến · @Model.TheoTuyen.Count tuyến</summary>
+        <div class="noi-dung-cong-cu">
+            <div class="cuon-ngang" tabindex="0" role="region" aria-label="Tổng hợp theo tuyến, có thể cuộn ngang">
+                <table class="bang bang-nghiep-vu">
+                    <thead>
+                        <tr>
+                            <th scope="col">Tuyến</th>
+                            <th scope="col">Lộ trình</th>
+                            <th scope="col" class="cot-so">Khoảng cách</th>
+                            <th scope="col" class="cot-so">Số đơn</th>
+                            <th scope="col" class="cot-so">Đang chạy</th>
+                            <th scope="col" class="cot-so">Hoàn thành</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var t in Model.TheoTuyen)
+                        {
+                            <tr>
+                                <td><strong>@t.TenTuyen</strong></td>
+                                <td>@t.DiemDi → @t.DiemDen</td>
+                                <td class="cot-so">@t.KhoangCachKm km</td>
+                                <td class="cot-so">@t.SoDon</td>
+                                <td class="cot-so">@t.SoDangChay</td>
+                                <td class="cot-so">@t.SoHoanThanh</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </details>
 }
+
+<script>
+    (() => {
+        const dinhDangTien = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
+
+        document.querySelectorAll('[data-hien-thi-gia-tri]').forEach(khung => {
+            const oNhap = khung.querySelector('input');
+            const hienThi = khung.querySelector('.gia-tri-hien-thi');
+
+            function capNhat() {
+                const coGiaTri = oNhap.value !== '';
+                khung.classList.toggle('co-gia-tri', coGiaTri);
+                hienThi.textContent = !coGiaTri ? '' : oNhap.type === 'date'
+                    ? oNhap.value.split('-').reverse().join('/')
+                    : dinhDangTien.format(oNhap.valueAsNumber) + '\u00a0đ';
+            }
+
+            oNhap.addEventListener('input', capNhat);
+            oNhap.addEventListener('change', capNhat);
+            capNhat();
+        });
+    })();
+</script>

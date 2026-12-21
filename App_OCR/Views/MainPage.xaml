@@ -1,71 +1,39 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="App_OCR.MainPage"
-             BackgroundColor="{StaticResource JadeSoft}">
-
+             x:Class="App_OCR.MainPage" BackgroundColor="{StaticResource Surface}"
+             NavigationPage.HasNavigationBar="False" Shell.NavBarIsVisible="False"
+             Shell.TabBarIsVisible="False" Shell.FlyoutBehavior="Disabled">
     <ScrollView>
-        <VerticalStackLayout
-        Padding="30,0"
-        Spacing="15"
-        VerticalOptions="Center">
-
-            <Label
-            Text="Đăng Nhập"
-            FontSize="40"
-            TextColor="{StaticResource JadeDark}"
-            HorizontalOptions="Center" />
-
-            <Entry
-            x:Name="EntryUsername"
-            Placeholder="Username" />
-
-            <Entry
-            x:Name="EntryPassword"
-            Placeholder="Password"
-            IsPassword="True" />
-
-            <Button
-            x:Name="BtnLogin"
-            Text="Đăng nhập"
-            BackgroundColor="{StaticResource JadePrimary}"
-            TextColor="White"
-            Clicked="BtnLogin_Clicked" />
-
-            <Label
-            Text="hoặc"
-            TextColor="{StaticResource Gray500}"
-            HorizontalOptions="Center" />
-
-            <Button
-            x:Name="BtnGoogle"
-            Text="Đăng nhập bằng Google"
-            BackgroundColor="White"
-            TextColor="{StaticResource JadeDark}"
-            BorderColor="{StaticResource JadePrimary}"
-            BorderWidth="1.5"
-            Clicked="BtnGoogle_Clicked" />
-
-            <ActivityIndicator
-            x:Name="LoadingLogin"
-            IsRunning="False"
-            IsVisible="False"
-            Color="{StaticResource JadePrimary}" />
-            <Label Text="Chưa có tài khoản? Đăng ký ngay"
-             TextColor="{StaticResource JadePrimary}"
-                HorizontalOptions="Center" Margin="0,10,0,0">
-                <Label.GestureRecognizers>
-                    <TapGestureRecognizer Tapped="LblDangKy_Tapped" />
-                </Label.GestureRecognizers>
+        <VerticalStackLayout Padding="24,32,24,24" Spacing="16" MaximumWidthRequest="480">
+            <HorizontalStackLayout Spacing="12">
+                <Border BackgroundColor="{StaticResource Primary}" StrokeThickness="0" WidthRequest="60" HeightRequest="60">
+                    <Image Source="logo_aoda.png" />
+                </Border>
+                <VerticalStackLayout VerticalOptions="Center">
+                    <Label Text="AoDA" Style="{StaticResource Headline}" TextColor="{StaticResource PrimaryDark}" />
+                    <Label Text="Ứng dụng tài xế" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </HorizontalStackLayout>
+            <Label Text="Đăng nhập" Style="{StaticResource Headline}" Margin="0,8,0,0" SemanticProperties.HeadingLevel="Level1" />
+            <VerticalStackLayout Spacing="4">
+                <Label Text="Tên đăng nhập" Style="{StaticResource FieldLabel}" />
+                <Entry x:Name="EntryUsername" Placeholder="Nhập tên đăng nhập" ReturnType="Next"
+                       IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+            </VerticalStackLayout>
+            <VerticalStackLayout Spacing="4">
+                <Label Text="Mật khẩu" Style="{StaticResource FieldLabel}" />
+                <Entry x:Name="EntryPassword" Placeholder="Nhập mật khẩu" IsPassword="True" ReturnType="Done" />
+            </VerticalStackLayout>
+            <Label x:Name="LblResult" Text="" TextColor="{StaticResource StatusErrorText}">
+                <Label.Triggers>
+                    <Trigger TargetType="Label" Property="Text" Value=""><Setter Property="IsVisible" Value="False" /></Trigger>
+                </Label.Triggers>
             </Label>
-
-            <Label
-            x:Name="LblResult"
-            Text=""
-            TextColor="Red"
-            HorizontalOptions="Center" />
-
+            <ActivityIndicator x:Name="LoadingLogin" IsRunning="False" IsVisible="False" SemanticProperties.Description="Đang đăng nhập" />
+            <Button x:Name="BtnLogin" Text="Đăng nhập" Clicked="BtnLogin_Clicked" />
+            <Button x:Name="BtnGoogle" Text="Đăng nhập bằng Google" Style="{StaticResource SecondaryAction}" Clicked="BtnGoogle_Clicked" />
+            <Button Text="Đăng ký tài khoản" TextColor="{StaticResource Primary}" BackgroundColor="Transparent" Clicked="LblDangKy_Tapped" />
         </VerticalStackLayout>
     </ScrollView>
-
 </ContentPage>

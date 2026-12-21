@@ -24,6 +24,10 @@ public partial class ThongBaoPage : ContentPage
     private IDispatcherTimer? _timer;
     private int _sauId = 0;
     private bool _dangTaiTin = false;
+#if ANDROID
+    private Android.Views.Window? _cuaSoAndroid;
+    private Android.Views.SoftInput _cheDoBanPhimCu;
+#endif
 
     public ThongBaoPage()
     {
@@ -36,6 +40,16 @@ public partial class ThongBaoPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+#if ANDROID
+        if (_cuaSoAndroid is null && Platform.CurrentActivity?.Window is { } cuaSo
+            && cuaSo.Attributes is { } thuocTinh)
+        {
+            _cuaSoAndroid = cuaSo;
+            _cheDoBanPhimCu = thuocTinh.SoftInputMode;
+            cuaSo.SetSoftInputMode((_cheDoBanPhimCu & ~Android.Views.SoftInput.MaskAdjust)
+                | Android.Views.SoftInput.AdjustResize);
+        }
+#endif
 
         _danhSachTin.Clear();
         _sauId = 0;
@@ -51,6 +65,10 @@ public partial class ThongBaoPage : ContentPage
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
+#if ANDROID
+        _cuaSoAndroid?.SetSoftInputMode(_cheDoBanPhimCu);
+        _cuaSoAndroid = null;
+#endif
         _timer?.Stop();
         _timer = null;
     }
@@ -87,7 +105,6 @@ public partial class ThongBaoPage : ContentPage
         }
         catch (Exception)
         {
-            // Bỏ qua lỗi mạng tạm thời khi đang tự động làm mới, tránh làm phiền người dùng
         }
         finally
         {
@@ -205,9 +222,9 @@ public partial class ThongBaoPage : ContentPage
                 await DisplayAlertAsync("Không gửi được", loi?.HuongGiaiQuyet ?? loi?.Loi ?? "Vui lòng thử lại.", "OK");
             }
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            await DisplayAlertAsync("Lỗi kết nối", ex.Message, "OK");
+            await DisplayAlertAsync("Chưa xác nhận được tin nhắn", "Hãy kiểm tra kết nối và danh sách tin nhắn trước khi gửi lại.", "OK");
         }
         finally
         {

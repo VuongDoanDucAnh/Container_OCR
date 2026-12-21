@@ -11,10 +11,42 @@ public partial class ChiPhiPage : ContentPage
     private readonly HttpClient _httpClient = new();
     private const string ApiBaseUrl = ApiCauHinh.DiaChiApi;
     private static readonly TimeSpan ThoiGianChoDocHoaDon = TimeSpan.FromSeconds(45);
+    internal static readonly CultureInfo TiengViet = CultureInfo.GetCultureInfo("vi-VN");
+    private readonly Dictionary<Entry, decimal> _tienDangHienThi = new();
+    private CancellationTokenSource? _luotDocHoaDon;
+    private bool _dangChonAnh;
+    private bool _dangGuiChiPhi;
+    private string? _ghiChuTuOcr;
 
     public ChiPhiPage()
     {
         InitializeComponent();
+#if ANDROID
+        foreach (var oNhap in new[] { EdSoTien, EdGiaDau, EdSoLit })
+        {
+            oNhap.HandlerChanged += (_, _) =>
+            {
+                if (oNhap.Handler?.PlatformView is not Android.Widget.EditText oAndroid) return;
+                oAndroid.KeyListener = Android.Text.Method.TextKeyListener.Instance;
+                oAndroid.SetRawInputType(oNhap == EdSoLit
+                    ? Android.Text.InputTypes.ClassNumber | Android.Text.InputTypes.NumberFlagDecimal
+                    : Android.Text.InputTypes.ClassNumber);
+            };
+        }
+#endif
+        foreach (var oTien in new[] { EdSoTien, EdGiaDau })
+        {
+            oTien.Focused += (_, _) =>
+            {
+                if (_tienDangHienThi.Remove(oTien, out var giaTri) && oTien.Text == DinhDangTien(giaTri))
+                    oTien.Text = giaTri.ToString(CultureInfo.InvariantCulture);
+            };
+            oTien.Unfocused += (_, _) =>
+            {
+                if (DocSo(oTien, out var giaTri))
+                    HienTien(oTien, giaTri);
+            };
+        }
     }
 
     protected override async void OnAppearing()
@@ -47,39 +79,54 @@ public partial class ChiPhiPage : ContentPage
         }
         catch (Exception)
         {
-            // Bỏ qua lỗi tải danh sách, không chặn màn hình gửi chi phí mới
         }
     }
 
     private async void BtnQuetHoaDon_Clicked(object sender, EventArgs e)
     {
+        if (_dangChonAnh || _dangGuiChiPhi) return;
+
         if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
         {
             LblKetQua.Text = "Không có mạng, vui lòng nhập tay chi phí";
             return;
         }
 
-        string lua = await DisplayActionSheetAsync(
-            "Ảnh hóa đơn nhiên liệu",
-            "Hủy",
-            null,
-            "Chụp ảnh",
-            "Chọn từ thư viện");
-
         FileResult? anh = null;
-        if (lua == "Chụp ảnh")
+        _dangChonAnh = true;
+        CapNhatNutChiPhi();
+        try
         {
-            if (!MediaPicker.Default.IsCaptureSupported)
-            {
-                LblKetQua.Text = "Thiết bị không hỗ trợ Camera";
-                return;
-            }
+            string lua = await DisplayActionSheetAsync(
+                "Ảnh hóa đơn nhiên liệu",
+                "Hủy",
+                null,
+                "Chụp ảnh",
+                "Chọn từ thư viện");
 
-            anh = await MediaPicker.Default.CapturePhotoAsync();
+            if (lua == "Chụp ảnh")
+            {
+                if (!MediaPicker.Default.IsCaptureSupported)
+                {
+                    LblKetQua.Text = "Thiết bị không hỗ trợ chụp ảnh.";
+                    return;
+                }
+
+                anh = await MediaPicker.Default.CapturePhotoAsync();
+            }
+            else if (lua == "Chọn từ thư viện")
+            {
+                anh = await MediaPicker.Default.PickPhotoAsync();
+            }
         }
-        else if (lua == "Chọn từ thư viện")
+        catch (Exception)
         {
-            anh = await MediaPicker.Default.PickPhotoAsync();
+            LblKetQua.Text = "Không mở được ảnh hóa đơn, vui lòng thử lại.";
+        }
+        finally
+        {
+            _dangChonAnh = false;
+            CapNhatNutChiPhi();
         }
 
         if (anh is null) return;
@@ -89,15 +136,21 @@ public partial class ChiPhiPage : ContentPage
 
     private async Task DocHoaDonAsync(FileResult anh)
     {
-        BtnQuetHoaDon.IsEnabled = false;
-        BtnGuiChiPhi.IsEnabled = false;
+        using var huy = new CancellationTokenSource(ThoiGianChoDocHoaDon);
+        var luotCu = _luotDocHoaDon;
+        _luotDocHoaDon = huy;
+        luotCu?.Cancel();
+        XoaSoLieuHoaDon();
+        CapNhatNutChiPhi();
         LblKetQua.Text = "Đang đọc hóa đơn...";
 
         try
         {
             var token = await SecureStorage.Default.GetAsync("jwt_token");
+            huy.Token.ThrowIfCancellationRequested();
 
             using var luongAnh = await anh.OpenReadAsync();
+            huy.Token.ThrowIfCancellationRequested();
             using var noiDungAnh = new StreamContent(luongAnh);
             noiDungAnh.Headers.ContentType = new MediaTypeHeaderValue(
                 string.IsNullOrWhiteSpace(anh.ContentType) ? "image/jpeg" : anh.ContentType);
@@ -108,14 +161,15 @@ public partial class ChiPhiPage : ContentPage
                 "anh",
                 string.IsNullOrWhiteSpace(anh.FileName) ? "hoadon.jpg" : anh.FileName);
 
-            using var huy = new CancellationTokenSource(ThoiGianChoDocHoaDon);
             using var yeuCau = new HttpRequestMessage(HttpMethod.Post, $"{ApiBaseUrl}/api/chiphi/doc-hoa-don")
             {
                 Content = noiDungGui
             };
             yeuCau.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
-            using var phanHoi = await _httpClient.SendAsync(yeuCau, huy.Token);
+            using var phanHoi = await _httpClient.SendAsync(yeuCau, HttpCompletionOption.ResponseHeadersRead, huy.Token);
+            if (!ReferenceEquals(_luotDocHoaDon, huy)) return;
+            huy.Token.ThrowIfCancellationRequested();
 
             if (phanHoi.StatusCode == HttpStatusCode.Unauthorized)
             {
@@ -126,19 +180,22 @@ public partial class ChiPhiPage : ContentPage
             DocHoaDonPhanHoi? ketQua = null;
             try
             {
-                ketQua = await phanHoi.Content.ReadFromJsonAsync<DocHoaDonPhanHoi>();
+                ketQua = await phanHoi.Content.ReadFromJsonAsync<DocHoaDonPhanHoi>(cancellationToken: huy.Token);
             }
             catch (Exception ex) when (ex is JsonException or NotSupportedException)
             {
             }
 
+            if (!ReferenceEquals(_luotDocHoaDon, huy)) return;
+            huy.Token.ThrowIfCancellationRequested();
+
             if (ketQua is null)
             {
-                LblKetQua.Text = $"Lỗi máy chủ ({(int)phanHoi.StatusCode}), vui lòng nhập tay chi phí";
+                LblKetQua.Text = "Chưa đọc được hóa đơn. Vui lòng nhập chi phí thủ công.";
                 return;
             }
 
-            if (!ketQua.ThanhCong)
+            if (!phanHoi.IsSuccessStatusCode || !ketQua.ThanhCong || ketQua.MaLoi == "MAU_THUAN")
             {
                 LblKetQua.Text = ketQua.HuongGiaiQuyet ?? ketQua.Loi ?? "Không đọc được hóa đơn, vui lòng nhập tay";
                 return;
@@ -148,31 +205,57 @@ public partial class ChiPhiPage : ContentPage
         }
         catch (OperationCanceledException)
         {
-            LblKetQua.Text = "Hết thời gian chờ đọc hóa đơn, vui lòng thử lại hoặc nhập tay";
+            if (ReferenceEquals(_luotDocHoaDon, huy))
+                LblKetQua.Text = "Hết thời gian chờ đọc hóa đơn, vui lòng thử lại hoặc nhập tay";
         }
         catch (Exception)
         {
-            LblKetQua.Text = "Không kết nối được máy chủ, vui lòng nhập tay chi phí";
+            if (ReferenceEquals(_luotDocHoaDon, huy))
+                LblKetQua.Text = "Không kết nối được máy chủ, vui lòng nhập tay chi phí";
         }
         finally
         {
-            BtnQuetHoaDon.IsEnabled = true;
-            BtnGuiChiPhi.IsEnabled = true;
+            if (ReferenceEquals(_luotDocHoaDon, huy))
+            {
+                _luotDocHoaDon = null;
+                CapNhatNutChiPhi();
+            }
         }
+    }
+
+    private void XoaSoLieuHoaDon()
+    {
+        _tienDangHienThi.Clear();
+        EdSoLit.Text = string.Empty;
+        EdGiaDau.Text = string.Empty;
+        EdSoTien.Text = string.Empty;
+        if (EdGhiChu.Text == _ghiChuTuOcr)
+            EdGhiChu.Text = string.Empty;
+        _ghiChuTuOcr = null;
+    }
+
+    private void CapNhatNutChiPhi()
+    {
+        BtnQuetHoaDon.IsEnabled = !_dangChonAnh && !_dangGuiChiPhi;
+        BtnGuiChiPhi.IsEnabled = BtnQuetHoaDon.IsEnabled && _luotDocHoaDon is null;
     }
 
     private void DienFormTuHoaDon(DocHoaDonPhanHoi ketQua)
     {
         if (ketQua.SoLit.HasValue) EdSoLit.Text = DinhDangSo(ketQua.SoLit.Value);
-        if (ketQua.DonGia.HasValue) EdGiaDau.Text = DinhDangSo(ketQua.DonGia.Value);
-        if (ketQua.ThanhTien.HasValue) EdSoTien.Text = DinhDangSo(ketQua.ThanhTien.Value);
+        if (ketQua.DonGia.HasValue) HienTien(EdGiaDau, ketQua.DonGia.Value);
+        if (ketQua.ThanhTien.HasValue) HienTien(EdSoTien, ketQua.ThanhTien.Value);
 
         if (string.IsNullOrWhiteSpace(EdGhiChu.Text))
         {
             var ghiChu = string.Join(
                 " - ",
                 new[] { ketQua.TenCuaHang, ketQua.LoaiNhienLieu }.Where(s => !string.IsNullOrWhiteSpace(s)));
-            if (ghiChu.Length > 0) EdGhiChu.Text = ghiChu;
+            if (ghiChu.Length > 0)
+            {
+                _ghiChuTuOcr = ghiChu;
+                EdGhiChu.Text = ghiChu;
+            }
         }
 
         var canhBao = new List<string>();
@@ -202,6 +285,34 @@ public partial class ChiPhiPage : ContentPage
         return giaTri.ToString("0.##", CultureInfo.InvariantCulture);
     }
 
+    private static string DinhDangTien(decimal giaTri) =>
+        giaTri.ToString("#,0.############################", TiengViet);
+
+    private void HienTien(Entry oTien, decimal giaTri)
+    {
+        if (oTien.IsFocused)
+        {
+            _tienDangHienThi.Remove(oTien);
+            oTien.Text = giaTri.ToString(CultureInfo.InvariantCulture);
+            return;
+        }
+
+        _tienDangHienThi[oTien] = giaTri;
+        oTien.Text = DinhDangTien(giaTri);
+    }
+
+    private bool DocSo(Entry oNhap, out decimal giaTri)
+    {
+        if (_tienDangHienThi.TryGetValue(oNhap, out giaTri) && oNhap.Text == DinhDangTien(giaTri))
+            return true;
+
+        var soLit = oNhap == EdSoLit;
+        var chuoi = oNhap.Text?.Trim() ?? string.Empty;
+        if (soLit) chuoi = chuoi.Replace(',', '.');
+        var kieu = soLit ? NumberStyles.AllowDecimalPoint : NumberStyles.None;
+        return decimal.TryParse(chuoi, kieu, CultureInfo.InvariantCulture, out giaTri);
+    }
+
     private static string TenTruongHienThi(string ten) => ten switch
     {
         "so_lit" => "số lít",
@@ -215,20 +326,33 @@ public partial class ChiPhiPage : ContentPage
 
     private async void BtnGuiChiPhi_Clicked(object sender, EventArgs e)
     {
-        if (!decimal.TryParse(EdSoTien.Text, NumberStyles.Number, CultureInfo.InvariantCulture, out var soTien)
-            || !decimal.TryParse(EdGiaDau.Text, NumberStyles.Number, CultureInfo.InvariantCulture, out var giaDau)
-            || !decimal.TryParse(EdSoLit.Text, NumberStyles.Number, CultureInfo.InvariantCulture, out var soLit)
-            || soTien <= 0 || giaDau <= 0 || soLit <= 0)
+        if (_dangChonAnh || _dangGuiChiPhi || _luotDocHoaDon is not null) return;
+
+        if (!DocSo(EdSoTien, out var soTien)
+            || !DocSo(EdGiaDau, out var giaDau)
+            || !DocSo(EdSoLit, out var soLit)
+            || soTien <= 0 || giaDau <= 0 || soLit <= 0
+            || soTien >= 1_000_000_000_000_000_000m || giaDau >= 1_000_000_000_000_000_000m
+            || soTien != decimal.Truncate(soTien) || giaDau != decimal.Truncate(giaDau)
+            || soLit >= 100_000_000m || soLit != decimal.Round(soLit, 2))
         {
-            LblKetQua.Text = "Vui lòng nhập đúng số tiền, giá dầu và số lít (lớn hơn 0)";
+            LblKetQua.Text = "Hãy nhập số tiền và giá dầu bằng số nguyên dương. Số lít phải lớn hơn 0 và có tối đa hai chữ số thập phân.";
+            await VungNhapChiPhi.ScrollToAsync(LblKetQua, ScrollToPosition.MakeVisible, true);
             return;
         }
 
-        BtnGuiChiPhi.IsEnabled = false;
+        _dangGuiChiPhi = true;
+        CapNhatNutChiPhi();
         LblKetQua.Text = "";
 
         try
         {
+            var tienTinh = giaDau * soLit;
+            if (soTien != tienTinh && !await DisplayAlertAsync("Kiểm tra số tiền",
+                $"{soLit.ToString("0.##", TiengViet)} lít × {DinhDangTien(giaDau)} đ/lít = {DinhDangTien(tienTinh)} đ. Bạn xác nhận đã trả {DinhDangTien(soTien)} đ?",
+                "Gửi số thực trả", "Kiểm tra lại"))
+                return;
+
             var token = await SecureStorage.Default.GetAsync("jwt_token");
 
             var noiDung = new
@@ -249,10 +373,8 @@ public partial class ChiPhiPage : ContentPage
 
             if (phanHoi.IsSuccessStatusCode)
             {
-                LblKetQua.Text = "Đã gửi, kế toán sẽ giải chi vào cuối tuần";
-                EdSoTien.Text = string.Empty;
-                EdGiaDau.Text = string.Empty;
-                EdSoLit.Text = string.Empty;
+                LblKetQua.Text = "Đã gửi chi phí. Đang chờ kế toán giải chi.";
+                XoaSoLieuHoaDon();
                 EdGhiChu.Text = string.Empty;
                 await TaiDanhSachAsync();
             }
@@ -261,13 +383,16 @@ public partial class ChiPhiPage : ContentPage
                 LblKetQua.Text = "Không gửi được, vui lòng kiểm tra lại thông tin";
             }
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            LblKetQua.Text = $"Lỗi kết nối: {ex.Message}";
+            LblKetQua.Text = "Chưa xác định được kết quả gửi. Hãy làm mới danh sách chi phí trước khi gửi lại.";
         }
         finally
         {
-            BtnGuiChiPhi.IsEnabled = true;
+            _dangGuiChiPhi = false;
+            CapNhatNutChiPhi();
+            if (!string.IsNullOrEmpty(LblKetQua.Text))
+                await VungNhapChiPhi.ScrollToAsync(LblKetQua, ScrollToPosition.MakeVisible, true);
         }
     }
 }
@@ -283,8 +408,8 @@ public class ChiPhiItem
     public bool DaGiaiChi { get; set; }
 
     public bool CoGhiChu => !string.IsNullOrWhiteSpace(GhiChu);
-    public string SoTienHienThi => $"{SoTien:N0} đ";
-    public string ChiTietHienThi => $"{SoLit:N1} lít × {GiaDau:N0} đ/lít";
+    public string SoTienHienThi => $"{SoTien.ToString("N0", ChiPhiPage.TiengViet)} đ";
+    public string ChiTietHienThi => $"{SoLit.ToString("N2", ChiPhiPage.TiengViet)} lít × {GiaDau.ToString("N0", ChiPhiPage.TiengViet)} đ/lít";
     public string ThoiGianHienThi => ThoiGianGui.ToLocalTime().ToString("HH:mm dd/MM/yyyy");
     public string TrangThaiHienThi => DaGiaiChi ? "Đã giải chi" : "Chờ giải chi";
     public Color MauTrangThai => DaGiaiChi ? Color.FromArgb("#2E7D32") : Color.FromArgb("#E65100");
@@ -295,6 +420,7 @@ public class DocHoaDonPhanHoi
     public bool ThanhCong { get; set; }
     public string? Loi { get; set; }
     public string? HuongGiaiQuyet { get; set; }
+    public string? MaLoi { get; set; }
     public decimal? SoLit { get; set; }
     public decimal? DonGia { get; set; }
     public decimal? ThanhTien { get; set; }

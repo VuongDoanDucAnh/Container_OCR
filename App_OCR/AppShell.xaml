@@ -34,7 +34,7 @@
         <Tab Title="Lịch sử" Icon="tab_lichsu.png" Route="lichsu">
             <ShellContent ContentTemplate="{DataTemplate local:LichSuPage}" />
         </Tab>
-        <Tab Title="Chụp hình" Icon="tab_chuphinh.png" Route="scan">
+        <Tab Title="Quét mã" Icon="tab_chuphinh.png" Route="scan">
             <ShellContent ContentTemplate="{DataTemplate local:ScanPage}" />
         </Tab>
         <Tab Title="Thông báo" Icon="tab_thongbao.png" Route="thongbao">

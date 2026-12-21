@@ -59,10 +59,10 @@
                             @foreach (var cp in nhom.DanhSach)
                             {
                                 <tr>
-                                    <td>@cp.ThoiGianGui.ToLocalTime().ToString("HH:mm dd/MM")</td>
+                                    <td>@(GioVietNam.HienThi(cp.ThoiGianGui, "HH:mm dd/MM"))</td>
                                     <td>@cp.SoTien.ToString("N0", vn) đ</td>
                                     <td>@cp.GiaDau.ToString("N0", vn) đ/lít</td>
-                                    <td>@cp.SoLit.ToString("N1", vn) lít</td>
+                                    <td>@cp.SoLit.ToString("N2", vn) lít</td>
                                     <td>@(string.IsNullOrWhiteSpace(cp.GhiChu) ? "-" : cp.GhiChu)</td>
                                     <td>
                                         @if (cp.DaGiaiChi)
