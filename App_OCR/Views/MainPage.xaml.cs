@@ -1,4 +1,5 @@
-﻿using System.Net.Http.Json;
+using System.Net;
+using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Maui.Authentication;
@@ -22,6 +23,7 @@ public partial class MainPage : ContentPage
         var username = EntryUsername.Text;
         var password = EntryPassword.Text;
 
+        BtnGoogle.IsEnabled = false;
         var loginData = new
         {
             Username = username,
@@ -31,11 +33,12 @@ public partial class MainPage : ContentPage
         BtnLogin.IsEnabled = false;
         LoadingLogin.IsVisible = true;
         LoadingLogin.IsRunning = true;
+        LblResult.TextColor = (Color)Application.Current!.Resources["StatusErrorText"];
         LblResult.Text = "";
 
         try
         {
-            var response = await _httpClient.PostAsJsonAsync(
+            using var response = await _httpClient.PostAsJsonAsync(
                 $"{ApiBaseUrl}/api/auth/login", loginData);
 
             if (response.IsSuccessStatusCode)
@@ -46,30 +49,42 @@ public partial class MainPage : ContentPage
                 {
                     await SecureStorage.Default.SetAsync("jwt_token", result.Token);
                     await SecureStorage.Default.SetAsync("ma_tai_xe", result.MaTaiXe ?? string.Empty);
-                    LblResult.TextColor = Colors.Green;
+
+                    LblResult.TextColor = (Color)Application.Current!.Resources["StatusDoneText"];
                     LblResult.Text = "Đăng nhập thành công";
                     await Navigation.PopModalAsync();
                 }
                 else
                 {
-                    LblResult.TextColor = Colors.Red;
-                    LblResult.Text = "Đăng nhập thành công nhưng không nhận được token";
+
+                    LblResult.Text = "Chưa thể mở phiên đăng nhập. Vui lòng thử lại.";
                 }
             }
             else
             {
-                LblResult.TextColor = Colors.Red;
-                LblResult.Text = $"Đăng nhập thất bại: {response.StatusCode}";
+
+                LblResult.Text = response.StatusCode switch
+                {
+                    HttpStatusCode.Unauthorized => "Tên đăng nhập hoặc mật khẩu chưa đúng.",
+                    HttpStatusCode.BadRequest => "Vui lòng kiểm tra tên đăng nhập và mật khẩu.",
+                    HttpStatusCode.TooManyRequests => "Bạn đã thử nhiều lần. Vui lòng chờ rồi đăng nhập lại.",
+                    _ => "Chưa thể đăng nhập lúc này. Vui lòng thử lại sau."
+                };
             }
         }
-        catch (Exception ex)
+        catch (HttpRequestException)
         {
-            LblResult.TextColor = Colors.Red;
-            LblResult.Text = $"Lỗi kết nối: {ex.Message}";
+
+            LblResult.Text = "Chưa kết nối được máy chủ AoDA. Hãy kiểm tra kết nối rồi thử lại.";
+        }
+        catch (Exception)
+        {
+            LblResult.Text = "Chưa thể hoàn tất đăng nhập. Vui lòng thử lại.";
         }
         finally
         {
             BtnLogin.IsEnabled = true;
+            BtnGoogle.IsEnabled = true;
             LoadingLogin.IsVisible = false;
             LoadingLogin.IsRunning = false;
         }
@@ -81,7 +96,8 @@ public partial class MainPage : ContentPage
         BtnLogin.IsEnabled = false;
         LoadingLogin.IsVisible = true;
         LoadingLogin.IsRunning = true;
-        LblResult.TextColor = Colors.Red;
+
+        LblResult.TextColor = (Color)Application.Current!.Resources["StatusErrorText"];
         LblResult.Text = "";
 
         try
@@ -105,7 +121,7 @@ public partial class MainPage : ContentPage
                 return;
             }
 
-            var phanHoi = await _httpClient.PostAsJsonAsync(
+            using var phanHoi = await _httpClient.PostAsJsonAsync(
                 $"{ApiBaseUrl}/api/auth/google/doi-ma",
                 new { code, xacMinh });
 
@@ -118,7 +134,7 @@ public partial class MainPage : ContentPage
             var ketQua = await phanHoi.Content.ReadFromJsonAsync<LoginResponse>();
             if (ketQua?.Token is null)
             {
-                LblResult.Text = "Đăng nhập thành công nhưng không nhận được token";
+                LblResult.Text = "Chưa thể mở phiên đăng nhập. Vui lòng thử lại.";
                 return;
             }
 
@@ -130,14 +146,18 @@ public partial class MainPage : ContentPage
         {
             LblResult.Text = "Bạn đã hủy đăng nhập Google";
         }
-        catch (Exception ex)
+        catch (HttpRequestException)
         {
-            LblResult.Text = $"Lỗi kết nối: {ex.Message}";
+            LblResult.Text = "Chưa kết nối được máy chủ AoDA. Hãy kiểm tra kết nối rồi thử lại.";
+        }
+        catch (Exception)
+        {
+            LblResult.Text = "Chưa thể hoàn tất đăng nhập. Vui lòng thử lại.";
         }
         finally
         {
-            BtnGoogle.IsEnabled = true;
             BtnLogin.IsEnabled = true;
+            BtnGoogle.IsEnabled = true;
             LoadingLogin.IsVisible = false;
             LoadingLogin.IsRunning = false;
         }

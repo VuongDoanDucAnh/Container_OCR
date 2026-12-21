@@ -12,7 +12,9 @@ public enum TrangThaiAnh
     ChoGui = 0,
     DangGui = 1,
     CanChupLai = 2,
-    XungDot = 3
+    XungDot = 3,
+    ChoXacNhan = 4,
+    ChoCapNhat = 5
 }
 
 public enum LoaiKetQuaGui
@@ -21,7 +23,8 @@ public enum LoaiKetQuaGui
     CanChupLai,
     XungDot,
     ThuLaiSau,
-    HetPhien
+    HetPhien,
+    CanXacNhan
 }
 
 [Table("AnhChoGui")]
@@ -39,6 +42,9 @@ public class AnhChoGui
     public TrangThaiAnh TrangThai { get; set; } = TrangThaiAnh.ChoGui;
     public int SoLanThu { get; set; }
     public string? LoiCuoi { get; set; }
+    public string? PhieuXacNhan { get; set; }
+    public string? UngVienContainer { get; set; }
+    public string? MaContainerNhap { get; set; }
     public DateTime ThoiGianTaoUtc { get; set; } = DateTime.UtcNow;
 }
 
@@ -52,6 +58,7 @@ public class KetQuaGui
 
 public class TongKetDongBo
 {
+    public string? ThongBao { get; set; }
     public int DaGui { get; set; }
     public int CanXuLy { get; set; }
     public int ConCho { get; set; }
@@ -63,8 +70,8 @@ public class HangDoiAnh
 {
     private readonly SQLiteAsyncConnection _db;
     private readonly string _thuMucAnh;
-    private readonly SemaphoreSlim _khoaKhoiTao = new(1, 1);
-    private bool _daKhoiTao;
+    private static readonly SemaphoreSlim _khoaKhoiTao = new(1, 1);
+    private static volatile bool _daKhoiTao;
 
     public HangDoiAnh()
     {
@@ -96,26 +103,10 @@ public class HangDoiAnh
         }
     }
 
-    public async Task<AnhChoGui> ThemAsync(
-        Stream anh,
-        string maTaiXe,
-        DateTime thoiGianChupUtc,
-        double? viDo,
-        double? kinhDo,
-        int? loaiHinhChuyenId,
-        string? diaDiem)
+    public async Task ThemAsync(Stream anh, AnhChoGui muc)
     {
         await KhoiTaoAsync();
 
-        var muc = new AnhChoGui
-        {
-            MaTaiXe = maTaiXe,
-            ThoiGianChupUtc = thoiGianChupUtc,
-            ViDo = viDo,
-            KinhDo = kinhDo,
-            LoaiHinhChuyenId = loaiHinhChuyenId,
-            DiaDiem = diaDiem
-        };
         muc.DuongDanAnh = Path.Combine(_thuMucAnh, $"{muc.Id}.jpg");
 
         try
@@ -133,16 +124,48 @@ public class HangDoiAnh
             throw;
         }
 
-        return muc;
     }
 
-    public async Task<List<AnhChoGui>> LayChoGuiAsync(string maTaiXe)
+    public async Task<List<AnhChoGui>> LayChoGuiAsync(string maTaiXe, bool kemAnhChoCapNhat = false)
     {
         await KhoiTaoAsync();
         return await _db.Table<AnhChoGui>()
-            .Where(a => a.MaTaiXe == maTaiXe && a.TrangThai == TrangThaiAnh.ChoGui)
+            .Where(a => a.MaTaiXe == maTaiXe && (a.TrangThai == TrangThaiAnh.ChoGui ||
+                (kemAnhChoCapNhat && a.TrangThai == TrangThaiAnh.ChoCapNhat)))
             .OrderBy(a => a.ThoiGianChupUtc)
             .ToListAsync();
+    }
+
+    public async Task<AnhChoGui?> TimAsync(string id)
+    {
+        await KhoiTaoAsync();
+        return await _db.FindAsync<AnhChoGui>(id);
+    }
+
+    public async Task<List<AnhChoGui>> LayChoXacNhanAsync(string maTaiXe)
+    {
+        await KhoiTaoAsync();
+        return await _db.Table<AnhChoGui>()
+            .Where(a => a.MaTaiXe == maTaiXe && a.TrangThai == TrangThaiAnh.ChoXacNhan)
+            .OrderBy(a => a.ThoiGianChupUtc)
+            .ToListAsync();
+    }
+
+    public async Task LuuChoXacNhanAsync(AnhChoGui muc, string phieu, string[] ungVien, string? thongBao)
+    {
+        await KhoiTaoAsync();
+        muc.PhieuXacNhan = phieu;
+        muc.UngVienContainer = string.Join(" ", ungVien);
+        muc.TrangThai = TrangThaiAnh.ChoXacNhan;
+        muc.LoiCuoi = thongBao;
+        await _db.UpdateAsync(muc);
+    }
+
+    public async Task LuuMaNhapAsync(AnhChoGui muc, string maContainer)
+    {
+        await KhoiTaoAsync();
+        muc.MaContainerNhap = maContainer;
+        await _db.UpdateAsync(muc);
     }
 
     public async Task<List<AnhChoGui>> LayAnhLoiAsync(string maTaiXe)
@@ -160,7 +183,8 @@ public class HangDoiAnh
         await KhoiTaoAsync();
         return await _db.Table<AnhChoGui>()
             .Where(a => a.MaTaiXe == maTaiXe
-                && (a.TrangThai == TrangThaiAnh.ChoGui || a.TrangThai == TrangThaiAnh.DangGui))
+                && (a.TrangThai == TrangThaiAnh.ChoGui || a.TrangThai == TrangThaiAnh.DangGui ||
+                    a.TrangThai == TrangThaiAnh.ChoCapNhat))
             .CountAsync();
     }
 
@@ -224,10 +248,11 @@ public class HangDoiAnh
 public class DongBoAnh
 {
     private const int SoLanThuToiDa = 5;
-    private static readonly TimeSpan ThoiGianChoMoiAnh = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan ThoiGianChoMoiAnh = TimeSpan.FromSeconds(55);
     private static readonly TimeSpan KhoangCachTuDong = TimeSpan.FromSeconds(10);
     private static readonly SemaphoreSlim _khoaDongBo = new(1, 1);
     private static DateTime _lanTuDongCuoiUtc = DateTime.MinValue;
+    public static event Action<string>? DaDongBoNen;
 
     private readonly HangDoiAnh _hangDoi;
     private readonly HttpClient _http;
@@ -240,12 +265,52 @@ public class DongBoAnh
         _diaChiApi = diaChiApi;
     }
 
-    public async Task<KetQuaGui> GuiMotAnhAsync(AnhChoGui muc)
+    public async Task<KetQuaGui> GuiMotAnhAsync(AnhChoGui muc, Stream? anhMoi = null)
+    {
+        if (anhMoi is not null)
+            await _khoaDongBo.WaitAsync();
+        else if (!await _khoaDongBo.WaitAsync(0))
+            return new KetQuaGui { Loai = LoaiKetQuaGui.ThuLaiSau, ThongBao = "Đang đồng bộ ảnh. Vui lòng chờ." };
+
+        try
+        {
+            if (anhMoi is not null) await _hangDoi.ThemAsync(anhMoi, muc);
+            var hienTai = await _hangDoi.TimAsync(muc.Id);
+            if (hienTai is null)
+                return new KetQuaGui { Loai = LoaiKetQuaGui.ThanhCong };
+            if (hienTai.TrangThai == TrangThaiAnh.ChoXacNhan)
+                return new KetQuaGui { Loai = LoaiKetQuaGui.CanXacNhan };
+            if (hienTai.TrangThai != TrangThaiAnh.ChoGui)
+                return new KetQuaGui { Loai = LoaiKetQuaGui.XungDot, ThongBao = hienTai.LoiCuoi };
+            if (hienTai.SoLanThu != muc.SoLanThu)
+            {
+                muc.SoLanThu = hienTai.SoLanThu;
+                return new KetQuaGui { Loai = LoaiKetQuaGui.ThuLaiSau, ThongBao = hienTai.LoiCuoi };
+            }
+            var ketQua = await KiemTraKetNoiAsync() ?? await GuiTrongKhoaAsync(hienTai);
+            muc.SoLanThu = hienTai.SoLanThu;
+            return ketQua;
+        }
+        finally
+        {
+            _khoaDongBo.Release();
+        }
+    }
+
+    public async Task<KetQuaGui> GuiXacNhanAsync(string id, string maTaiXe, string maContainer)
     {
         await _khoaDongBo.WaitAsync();
         try
         {
-            return await GuiTrongKhoaAsync(muc);
+            var muc = await _hangDoi.TimAsync(id);
+            if (muc is null || muc.MaTaiXe != maTaiXe || muc.TrangThai != TrangThaiAnh.ChoXacNhan ||
+                string.IsNullOrWhiteSpace(muc.PhieuXacNhan))
+            {
+                return new KetQuaGui { Loai = LoaiKetQuaGui.XungDot, ThongBao = "Không tìm thấy ảnh đang chờ xác nhận." };
+            }
+
+            await _hangDoi.LuuMaNhapAsync(muc, maContainer);
+            return await KiemTraKetNoiAsync() ?? await GuiTrongKhoaAsync(muc, xacNhan: true);
         }
         finally
         {
@@ -273,7 +338,14 @@ public class DongBoAnh
         {
             _lanTuDongCuoiUtc = DateTime.UtcNow;
 
-            var dsCho = await _hangDoi.LayChoGuiAsync(maTaiXe);
+            var dsCho = await _hangDoi.LayChoGuiAsync(maTaiXe, kemAnhChoCapNhat: !tuDong);
+            if (dsCho.Count > 0 && await KiemTraKetNoiAsync() is { } loi)
+            {
+                tongKet.HetPhien = loi.Loai == LoaiKetQuaGui.HetPhien;
+                tongKet.ThongBao = loi.ThongBao;
+                tongKet.ConCho = dsCho.Count;
+                return tongKet;
+            }
             foreach (var muc in dsCho)
             {
                 var ketQua = await GuiTrongKhoaAsync(muc);
@@ -284,12 +356,18 @@ public class DongBoAnh
                     continue;
                 }
 
+                if (ketQua.Loai == LoaiKetQuaGui.CanXacNhan)
+                {
+                    continue;
+                }
+
                 if (ketQua.Loai is LoaiKetQuaGui.CanChupLai or LoaiKetQuaGui.XungDot)
                 {
                     tongKet.CanXuLy++;
                     continue;
                 }
 
+                tongKet.ThongBao = ketQua.ThongBao;
                 if (ketQua.Loai == LoaiKetQuaGui.HetPhien)
                 {
                     tongKet.HetPhien = true;
@@ -303,15 +381,43 @@ public class DongBoAnh
         finally
         {
             _khoaDongBo.Release();
+            if (tuDong) DaDongBoNen?.Invoke(maTaiXe);
         }
 
         return tongKet;
     }
 
-    private async Task<KetQuaGui> GuiTrongKhoaAsync(AnhChoGui muc)
+    private static string ThongBaoKetNoi() =>
+        Connectivity.Current.NetworkAccess == NetworkAccess.None
+            ? "Thiết bị đang ngoại tuyến. Ảnh vẫn được lưu trên máy."
+            : "Chưa kết nối được máy chủ AoDA. Ảnh vẫn được lưu trên máy.";
+
+    private async Task<KetQuaGui?> KiemTraKetNoiAsync()
+    {
+        if (Connectivity.Current.NetworkAccess == NetworkAccess.Internet) return null;
+
+        using var huy = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var yeuCau = new HttpRequestMessage(HttpMethod.Get, $"{_diaChiApi}/api/auth/me");
+        var token = await SecureStorage.Default.GetAsync("jwt_token");
+        yeuCau.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        try
+        {
+            using var phanHoi = await _http.SendAsync(yeuCau, HttpCompletionOption.ResponseHeadersRead, huy.Token);
+            if (phanHoi.IsSuccessStatusCode) return null;
+            if (phanHoi.StatusCode == HttpStatusCode.Unauthorized)
+                return new KetQuaGui { Loai = LoaiKetQuaGui.HetPhien, ThongBao = "Vui lòng đăng nhập lại để gửi ảnh." };
+            return new KetQuaGui { Loai = LoaiKetQuaGui.ThuLaiSau, ThongBao = "Máy chủ chưa sẵn sàng. Vui lòng thử lại sau." };
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            return new KetQuaGui { Loai = LoaiKetQuaGui.ThuLaiSau, ThongBao = ThongBaoKetNoi() };
+        }
+    }
+
+    private async Task<KetQuaGui> GuiTrongKhoaAsync(AnhChoGui muc, bool xacNhan = false)
     {
         var token = await SecureStorage.Default.GetAsync("jwt_token");
-        if (string.IsNullOrEmpty(token))
+        if (string.IsNullOrEmpty(token) || await SecureStorage.Default.GetAsync("ma_tai_xe") != muc.MaTaiXe)
         {
             return new KetQuaGui
             {
@@ -323,11 +429,11 @@ public class DongBoAnh
         if (!File.Exists(muc.DuongDanAnh))
         {
             const string loiMatTep = "Không tìm thấy tệp ảnh trên thiết bị";
-            await _hangDoi.CapNhatTrangThaiAsync(muc.Id, TrangThaiAnh.CanChupLai, loiMatTep);
+            if (!xacNhan) await _hangDoi.CapNhatTrangThaiAsync(muc.Id, TrangThaiAnh.CanChupLai, loiMatTep);
             return new KetQuaGui { Loai = LoaiKetQuaGui.CanChupLai, ThongBao = loiMatTep };
         }
 
-        await _hangDoi.CapNhatTrangThaiAsync(muc.Id, TrangThaiAnh.DangGui);
+        if (!xacNhan) await _hangDoi.CapNhatTrangThaiAsync(muc.Id, TrangThaiAnh.DangGui);
 
         try
         {
@@ -339,6 +445,13 @@ public class DongBoAnh
             noiDungGui.Add(noiDungAnh, "anh", Path.GetFileName(muc.DuongDanAnh));
 
             noiDungGui.Add(new StringContent(muc.Id), "maYeuCau");
+            noiDungGui.Add(new StringContent("true"), "hoTroXacNhan");
+            if (xacNhan)
+            {
+                noiDungGui.Add(new StringContent("true"), "xacNhan");
+                noiDungGui.Add(new StringContent(muc.PhieuXacNhan!), "phieuXacNhan");
+                noiDungGui.Add(new StringContent(muc.MaContainerNhap!), "maContainerXacNhan");
+            }
 
             var gioChup = DateTime.SpecifyKind(muc.ThoiGianChupUtc, DateTimeKind.Utc);
             noiDungGui.Add(
@@ -374,23 +487,26 @@ public class DongBoAnh
             yeuCau.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
             using var phanHoi = await _http.SendAsync(yeuCau, huy.Token);
-            return await XuLyPhanHoiAsync(muc, phanHoi);
+            await luongAnh.DisposeAsync();
+            return await XuLyPhanHoiAsync(muc, phanHoi, xacNhan);
         }
         catch (Exception ex)
         {
             var thongBao = ex is OperationCanceledException
                 ? "Hết thời gian chờ máy chủ phản hồi"
-                : "Không kết nối được máy chủ";
-            return await ThuLaiSauAsync(muc, thongBao, tinhVaoGioiHan: false);
+                : ThongBaoKetNoi();
+            return xacNhan
+                ? new KetQuaGui { Loai = LoaiKetQuaGui.ThuLaiSau, ThongBao = thongBao }
+                : await ThuLaiSauAsync(muc, thongBao, tinhVaoGioiHan: false);
         }
     }
 
-    private async Task<KetQuaGui> XuLyPhanHoiAsync(AnhChoGui muc, HttpResponseMessage phanHoi)
+    private async Task<KetQuaGui> XuLyPhanHoiAsync(AnhChoGui muc, HttpResponseMessage phanHoi, bool xacNhan)
     {
         if (phanHoi.StatusCode == HttpStatusCode.Unauthorized)
         {
             const string loiPhien = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại để gửi tiếp";
-            await _hangDoi.CapNhatTrangThaiAsync(muc.Id, TrangThaiAnh.ChoGui, loiPhien);
+            if (!xacNhan) await _hangDoi.CapNhatTrangThaiAsync(muc.Id, TrangThaiAnh.ChoGui, loiPhien);
             return new KetQuaGui { Loai = LoaiKetQuaGui.HetPhien, ThongBao = loiPhien };
         }
 
@@ -418,6 +534,39 @@ public class DongBoAnh
         var maLoi = noiDung?.MaLoi;
         var thongBao = noiDung?.HuongGiaiQuyet ?? noiDung?.Loi ?? $"Lỗi máy chủ ({(int)phanHoi.StatusCode})";
 
+        if (phanHoi.StatusCode == HttpStatusCode.UpgradeRequired)
+        {
+            var huongDan = noiDung?.HuongGiaiQuyet ?? "Cần cập nhật AoDA để gửi ảnh. Ảnh vẫn được giữ trên thiết bị.";
+            if (!xacNhan)
+                await _hangDoi.CapNhatTrangThaiAsync(muc.Id, TrangThaiAnh.ChoCapNhat, huongDan);
+            return new KetQuaGui
+            {
+                Loai = LoaiKetQuaGui.ThuLaiSau,
+                MaLoi = "CAN_CAP_NHAT_APP",
+                ThongBao = huongDan
+            };
+        }
+
+        if (xacNhan)
+        {
+            if (phanHoi.StatusCode == HttpStatusCode.Forbidden &&
+                noiDung is { MaLoi: "PHIEU_XAC_NHAN_HET_HAN", PhieuXacNhan.Length: > 0 } &&
+                Guid.TryParse(muc.Id, out var maYeuCau) && noiDung.MaYeuCau == maYeuCau)
+            {
+                var ungVien = muc.UngVienContainer?.Split(' ', StringSplitOptions.RemoveEmptyEntries) ?? [];
+                await _hangDoi.LuuChoXacNhanAsync(muc, noiDung.PhieuXacNhan, ungVien, thongBao);
+            }
+
+            return new KetQuaGui { Loai = LoaiKetQuaGui.CanXacNhan, MaLoi = maLoi, ThongBao = thongBao };
+        }
+
+        if (phanHoi.IsSuccessStatusCode && noiDung is { CanXacNhan: true, MaLoi: "CAN_XAC_NHAN", PhieuXacNhan.Length: > 0 }
+            && Guid.TryParse(muc.Id, out var id) && noiDung.MaYeuCau == id)
+        {
+            await _hangDoi.LuuChoXacNhanAsync(muc, noiDung.PhieuXacNhan, noiDung.UngVien ?? [], thongBao);
+            return new KetQuaGui { Loai = LoaiKetQuaGui.CanXacNhan, MaLoi = maLoi, ThongBao = thongBao };
+        }
+
         if (maLoi is "KHONG_DOC_DUOC" or "CHECKSUM_SAI")
         {
             await _hangDoi.CapNhatTrangThaiAsync(muc.Id, TrangThaiAnh.CanChupLai, thongBao);
@@ -430,6 +579,13 @@ public class DongBoAnh
             return new KetQuaGui { Loai = LoaiKetQuaGui.XungDot, MaLoi = maLoi, ThongBao = thongBao };
         }
 
+        if (maLoi == "LOI_CAU_HINH_AI")
+        {
+            thongBao = "Dịch vụ nhận dạng đang gặp sự cố. Ảnh đã được giữ trên máy. Bạn có thể gửi lại sau.";
+            await _hangDoi.CapNhatTrangThaiAsync(muc.Id, TrangThaiAnh.ChoGui, thongBao);
+            return new KetQuaGui { Loai = LoaiKetQuaGui.ThuLaiSau, MaLoi = maLoi, ThongBao = thongBao };
+        }
+
         var ketQua = await ThuLaiSauAsync(muc, thongBao, tinhVaoGioiHan: maLoi != "HET_LUOT");
         ketQua.MaLoi = maLoi;
         return ketQua;
@@ -437,7 +593,7 @@ public class DongBoAnh
 
     private async Task<KetQuaGui> ThuLaiSauAsync(AnhChoGui muc, string thongBao, bool tinhVaoGioiHan)
     {
-        var soLanThu = muc.SoLanThu + 1;
+        var soLanThu = muc.SoLanThu + (tinhVaoGioiHan ? 1 : 0);
 
         if (tinhVaoGioiHan && soLanThu >= SoLanThuToiDa)
         {
@@ -449,7 +605,8 @@ public class DongBoAnh
             };
         }
 
-        await _hangDoi.CapNhatTrangThaiAsync(muc.Id, TrangThaiAnh.ChoGui, thongBao, tangSoLanThu: true);
+        await _hangDoi.CapNhatTrangThaiAsync(muc.Id, TrangThaiAnh.ChoGui, thongBao, tangSoLanThu: tinhVaoGioiHan);
+        muc.SoLanThu = soLanThu;
         return new KetQuaGui { Loai = LoaiKetQuaGui.ThuLaiSau, ThongBao = thongBao };
     }
 
@@ -461,5 +618,9 @@ public class DongBoAnh
         public string? HuongGiaiQuyet { get; set; }
         public string? MaLoi { get; set; }
         public string? CanhBao { get; set; }
+        public bool CanXacNhan { get; set; }
+        public Guid? MaYeuCau { get; set; }
+        public string? PhieuXacNhan { get; set; }
+        public string[]? UngVien { get; set; }
     }
 }

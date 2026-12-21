@@ -9,6 +9,8 @@
     <Color x:Key="PrimarySoft">#E3EDF9</Color>
     <Color x:Key="PageBackground">#F5F4F1</Color>
     <Color x:Key="Surface">#FFFFFF</Color>
+    <Color x:Key="PhotoSurface">#EFF3F6</Color>
+    <Color x:Key="FieldOutline">#B6C2CE</Color>
 
     <Color x:Key="StatusWaitText">#8A4B00</Color>
     <Color x:Key="StatusWaitBg">#FFF1D6</Color>

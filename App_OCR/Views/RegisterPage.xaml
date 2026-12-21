@@ -1,30 +1,42 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="App_OCR.RegisterPage"
-             BackgroundColor="{StaticResource JadeSoft}">
-
-    <ScrollView>
-        <VerticalStackLayout Padding="30,0" Spacing="15" VerticalOptions="Center">
-
-            <Label Text="Đăng ký tài xế" FontSize="24"
-                   TextColor="{StaticResource JadeDark}" HorizontalOptions="Center" />
-
-            <Entry x:Name="EntryMaTaiXe" Placeholder="Mã tài xế" />
-            <Entry x:Name="EntryHoTen" Placeholder="Họ tên" />
-            <Entry x:Name="EntryUsername" Placeholder="Username" />
-            <Entry x:Name="EntryPassword" Placeholder="Password" IsPassword="True" />
-
-            <Button x:Name="BtnDangKy" Text="Đăng ký"
-                    BackgroundColor="{StaticResource JadePrimary}" TextColor="White"
-                    Clicked="BtnDangKy_Clicked" />
-
+             x:Class="App_OCR.RegisterPage" BackgroundColor="{StaticResource Surface}"
+             NavigationPage.HasNavigationBar="False" Shell.NavBarIsVisible="False" Shell.TabBarIsVisible="False">
+    <ScrollView SafeAreaEdges="SoftInput">
+        <VerticalStackLayout Padding="24,24,24,24" Spacing="12" MaximumWidthRequest="480">
+            <HorizontalStackLayout Spacing="12">
+                <Border BackgroundColor="{StaticResource Primary}" StrokeThickness="0" WidthRequest="60" HeightRequest="60">
+                    <Image Source="logo_aoda.png" />
+                </Border>
+                <VerticalStackLayout VerticalOptions="Center">
+                    <Label Text="AoDA" Style="{StaticResource Headline}" TextColor="{StaticResource PrimaryDark}" />
+                    <Label Text="Ứng dụng tài xế" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </HorizontalStackLayout>
+            <Label Text="Đăng ký tài xế" Style="{StaticResource Headline}" SemanticProperties.HeadingLevel="Level1" />
+            <VerticalStackLayout Spacing="2">
+                <Label Text="Mã tài xế" Style="{StaticResource FieldLabel}" />
+                <Entry x:Name="EntryMaTaiXe" Placeholder="Nhập mã tài xế" ReturnType="Next" />
+                <Label Text="Họ tên" Style="{StaticResource FieldLabel}" Margin="0,8,0,0" />
+                <Entry x:Name="EntryHoTen" Placeholder="Nhập họ tên" ReturnType="Next" />
+                <Label Text="Tên đăng nhập" Style="{StaticResource FieldLabel}" Margin="0,8,0,0" />
+                <Entry x:Name="EntryUsername" Placeholder="Nhập tên đăng nhập" ReturnType="Next"
+                       IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                <Label Text="Mật khẩu" Style="{StaticResource FieldLabel}" Margin="0,8,0,0" />
+                <Entry x:Name="EntryPassword" Placeholder="Nhập mật khẩu" IsPassword="True" ReturnType="Done" />
+            </VerticalStackLayout>
+            <Label x:Name="LblKetQua" Text="" TextColor="{StaticResource StatusErrorText}">
+                <Label.Triggers>
+                    <Trigger TargetType="Label" Property="Text" Value="">
+                        <Setter Property="IsVisible" Value="False" />
+                    </Trigger>
+                </Label.Triggers>
+            </Label>
             <ActivityIndicator x:Name="LoadingDangKy" IsRunning="False" IsVisible="False"
-                                Color="{StaticResource JadePrimary}" />
-
-            <Label x:Name="LblKetQua" Text="" TextColor="Red" HorizontalOptions="Center" />
-
+                               SemanticProperties.Description="Đang đăng ký" />
+            <Button x:Name="BtnDangKy" Text="Đăng ký" Clicked="BtnDangKy_Clicked" />
+            <Button Text="Về đăng nhập" Style="{StaticResource SecondaryAction}" Clicked="BtnVeDangNhap_Clicked" />
         </VerticalStackLayout>
     </ScrollView>
-
 </ContentPage>

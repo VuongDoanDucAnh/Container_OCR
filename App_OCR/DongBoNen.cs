@@ -17,17 +17,12 @@ public static class DongBoNen
 
     public static void ThuDongBoNgay()
     {
-        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet) return;
-
         _ = ChayAsync();
     }
 
     private static void OnConnectivityChanged(object? sender, ConnectivityChangedEventArgs e)
     {
-        if (e.NetworkAccess == NetworkAccess.Internet)
-        {
-            _ = ChayAsync();
-        }
+        ThuDongBoNgay();
     }
 
     private static async Task ChayAsync()

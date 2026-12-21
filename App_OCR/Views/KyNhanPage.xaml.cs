@@ -1,5 +1,3 @@
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using Microsoft.Maui.Graphics.Skia;
 
 namespace App_OCR;
@@ -29,16 +27,16 @@ public class ChuKyDrawable : IDrawable
 public partial class KyNhanPage : ContentPage
 {
     private readonly int _phanCongId;
-    private readonly HttpClient _httpClient = new();
-    private const string ApiBaseUrl = ApiCauHinh.DiaChiApi;
+    private readonly AppShell.PhienTaiXe _phien;
     private readonly ChuKyDrawable _drawable = new();
     private List<PointF>? _netHienTai;
     private byte[]? _anhBienBanBytes;
 
-    public KyNhanPage(int phanCongId, string maDon, string khachHang)
+    internal KyNhanPage(int phanCongId, string maDon, string khachHang, AppShell.PhienTaiXe phien)
     {
         InitializeComponent();
         _phanCongId = phanCongId;
+        _phien = phien;
         LblMaDon.Text = $"Đơn hàng: {maDon}";
         LblKhachHang.Text = $"Khách hàng: {khachHang}";
         GvChuKy.Drawable = _drawable;
@@ -69,14 +67,16 @@ public partial class KyNhanPage : ContentPage
 
     private async void BtnChupBienBan_Clicked(object sender, EventArgs e)
     {
+        if (Shell.Current is not AppShell shell || !shell.LaPhienHienTai(_phien)) return;
         try
         {
             var photo = await MediaPicker.Default.CapturePhotoAsync();
-            if (photo != null)
+            if (photo != null && shell.LaPhienHienTai(_phien))
             {
                 using var stream = await photo.OpenReadAsync();
                 using var ms = new MemoryStream();
-                await stream.CopyToAsync(ms);
+                await stream.CopyToAsync(ms, _phien.Huy);
+                if (!shell.LaPhienHienTai(_phien)) return;
                 _anhBienBanBytes = ms.ToArray();
 
                 ImgBienBan.Source = ImageSource.FromStream(() => new MemoryStream(_anhBienBanBytes));
@@ -84,31 +84,66 @@ public partial class KyNhanPage : ContentPage
                 BtnChupBienBan.Text = "📷 Chụp lại ảnh biên bản";
             }
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            await DisplayAlert("Lỗi", $"Không thể chụp ảnh: {ex.Message}", "OK");
+            if (shell.LaPhienHienTai(_phien))
+                await DisplayAlertAsync("Lỗi", "Không thể chụp ảnh biên bản. Vui lòng thử lại.", "OK");
         }
     }
 
     private async void BtnXacNhanHoanThanh_Clicked(object sender, EventArgs e)
     {
+        if (Shell.Current is not AppShell shell || !shell.LaPhienHienTai(_phien) || !BtnXacNhanHoanThanh.IsEnabled) return;
+
+        BtnXacNhanHoanThanh.IsEnabled = false;
+        LoadingPod.IsVisible = true;
+        LoadingPod.IsRunning = true;
+        try
+        {
+            var ketQua = await OdoHelper.ChupVaGuiAsync(this, _phien, _phanCongId, OdoHelper.MocKetThuc, TaoKyNhanAsync);
+            if (!shell.LaPhienHienTai(_phien)) return;
+
+            if (ketQua.HetPhien)
+            {
+                await shell.DongPhienAsync(_phien, this, biTuChoi: true);
+            }
+            else if (ketQua.ThanhCong)
+            {
+                await DisplayAlertAsync("Thành công", "Đã cập nhật hoàn thành chuyến kèm biên bản e-POD!", "OK");
+                if (shell.LaPhienHienTai(_phien) && Navigation.NavigationStack.LastOrDefault() == this)
+                    await Navigation.PopAsync();
+            }
+            else if (ketQua.Loi is not null)
+            {
+                await DisplayAlertAsync("Chưa ghi nhận ODO", ketQua.Loi, "OK");
+            }
+        }
+        finally
+        {
+            LoadingPod.IsVisible = false;
+            LoadingPod.IsRunning = false;
+            BtnXacNhanHoanThanh.IsEnabled = true;
+        }
+    }
+
+    private async Task<DuLieuKyNhanOdo?> TaoKyNhanAsync()
+    {
         string nguoiKy = TxtNguoiKyTen.Text?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(nguoiKy))
         {
-            await DisplayAlert("Thiếu thông tin", "Vui lòng nhập họ tên người ký nhận.", "OK");
-            return;
+            await DisplayAlertAsync("Thiếu thông tin", "Vui lòng nhập họ tên người ký nhận.", "OK");
+            return null;
         }
 
         if (_drawable.NetVes.Count == 0)
         {
-            bool tiepTuc = await DisplayAlert("Chưa có chữ ký", "Khách hàng chưa ký xác nhận. Bạn có chắc chắn muốn kết thúc chuyến?", "Tiếp tục", "Quay lại");
-            if (!tiepTuc) return;
+            bool tiepTuc = await DisplayAlertAsync("Chưa có chữ ký", "Khách hàng chưa ký xác nhận. Bạn có chắc chắn muốn kết thúc chuyến?", "Tiếp tục", "Quay lại");
+            if (!tiepTuc) return null;
         }
 
-        var odo = await OdoHelper.ChupVaXacNhanAsync(this, "ODO lúc kết thúc chuyến");
-        if (odo is null) return;
+        _phien.Huy.ThrowIfCancellationRequested();
 
-        string? chuKyBase64 = null;
+        byte[]? anhChuKy = null;
         if (_drawable.NetVes.Count > 0)
         {
             int rongAnh = (int)GvChuKy.Width;
@@ -123,54 +158,10 @@ public partial class KyNhanPage : ContentPage
 
                 using var boNhoAnh = new MemoryStream();
                 boiCanh.WriteToStream(boNhoAnh);
-                chuKyBase64 = Convert.ToBase64String(boNhoAnh.ToArray());
+                anhChuKy = boNhoAnh.ToArray();
             }
         }
 
-        BtnXacNhanHoanThanh.IsEnabled = false;
-        LoadingPod.IsVisible = true;
-        LoadingPod.IsRunning = true;
-
-        try
-        {
-            var token = await SecureStorage.Default.GetAsync("jwt_token");
-            using var yeuCau = new HttpRequestMessage(HttpMethod.Post, $"{ApiBaseUrl}/api/trangchu/chuyen/{_phanCongId}/hoan-thanh");
-            yeuCau.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-
-            var body = new
-            {
-                nguoiKyTen = nguoiKy,
-                anhGiaoHangBase64 = _anhBienBanBytes != null ? Convert.ToBase64String(_anhBienBanBytes) : null,
-                anhGiaoHangLoaiNoiDung = "image/jpeg",
-                anhChuKyBase64 = chuKyBase64,
-                odoKetThuc = odo.Odo,
-                anhOdoPublicId = odo.AnhPublicId
-            };
-
-            yeuCau.Content = JsonContent.Create(body);
-            var phanHoi = await _httpClient.SendAsync(yeuCau);
-
-            if (phanHoi.IsSuccessStatusCode)
-            {
-                await DisplayAlert("Thành công", "Đã cập nhật hoàn thành chuyến kèm biên bản e-POD!", "OK");
-                await Navigation.PopAsync();
-            }
-            else
-            {
-                var thongBaoLoi = await OdoHelper.DocThongBaoLoiAsync(phanHoi)
-                    ?? "Không thể cập nhật chuyến. Kéo làm mới lại danh sách.";
-                await DisplayAlert("Thất bại", thongBaoLoi, "OK");
-            }
-        }
-        catch (Exception ex)
-        {
-            await DisplayAlert("Lỗi kết nối", ex.Message, "OK");
-        }
-        finally
-        {
-            LoadingPod.IsVisible = false;
-            LoadingPod.IsRunning = false;
-            BtnXacNhanHoanThanh.IsEnabled = true;
-        }
+        return new DuLieuKyNhanOdo(nguoiKy, anhChuKy, _anhBienBanBytes);
     }
 }

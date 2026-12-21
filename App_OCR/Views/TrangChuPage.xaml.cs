@@ -1,3 +1,4 @@
+﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 
@@ -6,11 +7,59 @@ namespace App_OCR;
 public partial class TrangChuPage : ContentPage
 {
     private readonly HttpClient _httpClient = new();
+    private long _lanTai;
+    private bool _dangDongBoOdo;
+    private bool _manHinhNgang;
+    private double _chieuRongDanhSach;
+    private AppShell.PhienTaiXe? _phienHienThi;
     private const string ApiBaseUrl = ApiCauHinh.DiaChiApi;
 
     public TrangChuPage()
     {
         InitializeComponent();
+        CvChuyen.SizeChanged += KhiDoiKichThuocDanhSach;
+    }
+
+    private void KhiDoiKichThuocDanhSach(object? sender, EventArgs e)
+    {
+        double rong = CvChuyen.Width;
+        if (rong <= 0 || Math.Abs(rong - _chieuRongDanhSach) < 1) return;
+        _chieuRongDanhSach = rong;
+        if (CvChuyen.ItemsSource is not List<ChuyenHomNayItem> { Count: > 0 } ds) return;
+        Dispatcher.Dispatch(() =>
+        {
+            if (ReferenceEquals(CvChuyen.ItemsSource, ds) && _chieuRongDanhSach == rong)
+                CvChuyen.ItemsSource = ds.ToList();
+        });
+    }
+
+    protected override void OnSizeAllocated(double width, double height)
+    {
+        base.OnSizeAllocated(width, height);
+        if (height <= 0 || KhungTrangChu is null) return;
+
+        bool ngang = width >= 600 && width > height && height < 480;
+        if (_manHinhNgang == ngang) return;
+        _manHinhNgang = ngang;
+        KhungTrangChu.Padding = new Thickness(20, ngang ? 6 : 16);
+        KhungTrangChu.RowSpacing = ngang ? 2 : 8;
+        KhungTrangChu.ColumnDefinitions[1].Width = ngang ? new GridLength(1.6, GridUnitType.Star) : new GridLength(0);
+        KhungTrangChu.ColumnSpacing = ngang ? 16 : 0;
+        KhungTrangChu.RowDefinitions[2].Height = ngang ? GridLength.Star : GridLength.Auto;
+        foreach (var vung in new View[] { RvTrangChu, LoadingTrangChu })
+        {
+            Grid.SetColumn(vung, ngang ? 1 : 0);
+            Grid.SetRow(vung, ngang ? 0 : 1);
+            Grid.SetRowSpan(vung, ngang ? 3 : 1);
+        }
+        CapNhatVungChuyen();
+    }
+
+    private void CapNhatVungChuyen()
+    {
+        bool trong = CvChuyen.ItemsSource is List<ChuyenHomNayItem> { Count: 0 };
+        KhungTrangChu.RowDefinitions[1].Height = _manHinhNgang ? new GridLength(0)
+            : trong ? new GridLength(80) : GridLength.Star;
     }
 
     protected override async void OnAppearing()
@@ -22,53 +71,115 @@ public partial class TrangChuPage : ContentPage
     private async void RvTrangChu_Refreshing(object sender, EventArgs e)
     {
         await TaiDuLieuAsync(hienSpinnerToanTrang: false);
-        RvTrangChu.IsRefreshing = false;
     }
 
     private async Task TaiDuLieuAsync(bool hienSpinnerToanTrang)
     {
-        if (hienSpinnerToanTrang)
-        {
-            LoadingTrangChu.IsVisible = true;
-            LoadingTrangChu.IsRunning = true;
-        }
+        if (Shell.Current is not AppShell shell) return;
+
+        long lanTai = ++_lanTai;
+        AppShell.PhienTaiXe? phien = null;
+        if (!shell.LaPhienHienTai(_phienHienThi))
+            XoaDuLieu();
+
+        LoadingTrangChu.IsVisible = hienSpinnerToanTrang;
+        LoadingTrangChu.IsRunning = hienSpinnerToanTrang;
 
         try
         {
-            var token = await SecureStorage.Default.GetAsync("jwt_token");
+            phien = await shell.LayPhienAsync();
+            if (lanTai != _lanTai) return;
+            if (phien is null || !shell.LaPhienHienTai(phien))
+            {
+                XoaDuLieu();
+                return;
+            }
+
+            if (!ReferenceEquals(_phienHienThi, phien))
+                XoaDuLieu();
 
             using var yeuCau = new HttpRequestMessage(HttpMethod.Get, $"{ApiBaseUrl}/api/trangchu");
-            yeuCau.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            yeuCau.Headers.Authorization = new AuthenticationHeaderValue("Bearer", phien.Jwt);
 
-            var phanHoi = await _httpClient.SendAsync(yeuCau);
+            using var phanHoi = await _httpClient.SendAsync(yeuCau, phien.Huy);
+            if (!shell.LaPhienHienTai(phien) || lanTai != _lanTai) return;
 
-            if (phanHoi.IsSuccessStatusCode)
+            if (phanHoi.StatusCode == HttpStatusCode.Unauthorized)
             {
-                var ketQua = await phanHoi.Content.ReadFromJsonAsync<TrangChuResponse>();
+                XoaDuLieu();
+                await shell.DongPhienAsync(phien, this, biTuChoi: true);
+            }
+            else if (phanHoi.IsSuccessStatusCode)
+            {
+                var ketQua = await phanHoi.Content.ReadFromJsonAsync<TrangChuResponse>(phien.Huy);
+                if (!shell.LaPhienHienTai(phien) || lanTai != _lanTai) return;
 
+                _phienHienThi = phien;
                 LblLoiChao.Text = $"Xin chào, {ketQua?.HoTen}";
                 LblNgay.Text = DateTime.Now.ToString("dddd, dd/MM/yyyy",
                     System.Globalization.CultureInfo.GetCultureInfo("vi-VN"));
                 LblSoQuet.Text = (ketQua?.SoQuetHomNay ?? 0).ToString();
                 LblTinChuaDoc.Text = (ketQua?.SoTinChuaDoc ?? 0).ToString();
-
                 CvChuyen.ItemsSource = ketQua?.ChuyenHomNay ?? new List<ChuyenHomNayItem>();
+                CapNhatVungChuyen();
+                await DongBoOdoAsync(shell, phien);
             }
             else
             {
                 await DisplayAlertAsync("Lỗi", $"Không tải được trang chủ: {phanHoi.StatusCode}", "OK");
             }
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            await DisplayAlertAsync("Lỗi kết nối", ex.Message, "OK");
+            if (lanTai == _lanTai && (phien is null || shell.LaPhienHienTai(phien)))
+                await DisplayAlertAsync("Không tải được trang chủ", "Vui lòng kiểm tra kết nối rồi thử lại.", "OK");
         }
         finally
         {
-            LoadingTrangChu.IsVisible = false;
-            LoadingTrangChu.IsRunning = false;
+            if (lanTai == _lanTai && (phien is null || shell.LaPhienHienTai(phien)))
+            {
+                LoadingTrangChu.IsVisible = false;
+                LoadingTrangChu.IsRunning = false;
+                RvTrangChu.IsRefreshing = false;
+            }
         }
     }
+
+    private async Task DongBoOdoAsync(AppShell shell, AppShell.PhienTaiXe phien)
+    {
+        if (_dangDongBoOdo) return;
+        _dangDongBoOdo = true;
+        try
+        {
+            var ketQua = await OdoHelper.DongBoBanNhapAsync(phien);
+            if (!shell.LaPhienHienTai(phien)) return;
+            if (ketQua.HetPhien)
+            {
+                XoaDuLieu();
+                await shell.DongPhienAsync(phien, this, biTuChoi: true);
+            }
+            else if (ketQua.ThanhCong)
+            {
+                await TaiDuLieuAsync(hienSpinnerToanTrang: false);
+            }
+        }
+        finally
+        {
+            _dangDongBoOdo = false;
+        }
+    }
+
+    private void XoaDuLieu()
+    {
+        _phienHienThi = null;
+        LblLoiChao.Text = "Trang chủ";
+        LblNgay.Text = "";
+        LblSoQuet.Text = "0";
+        LblTinChuaDoc.Text = "0";
+        CvChuyen.ItemsSource = null;
+        CapNhatVungChuyen();
+    }
+
 
     private async void BtnChiDuong_Clicked(object sender, EventArgs e)
     {
@@ -96,27 +207,33 @@ public partial class TrangChuPage : ContentPage
         if (sender is not Button nut || nut.BindingContext is not ChuyenHomNayItem chuyen)
             return;
 
+        var phien = _phienHienThi;
+        if (Shell.Current is not AppShell shell || phien is null || !shell.LaPhienHienTai(phien)) return;
+
         nut.IsEnabled = false;
 
         try
         {
-            var odo = await OdoHelper.ChupVaXacNhanAsync(this, "ODO lúc bắt đầu chuyến");
-            if (odo is null) return;
+            var ketQua = await OdoHelper.ChupVaGuiAsync(this, phien, chuyen.PhanCongId, OdoHelper.MocBatDau);
+            if (!shell.LaPhienHienTai(phien)) return;
 
-            var thongBaoLoi = await GuiBatDauAsync(chuyen.PhanCongId, odo);
-
-            if (thongBaoLoi is null)
+            if (ketQua.HetPhien)
+            {
+                XoaDuLieu();
+                await shell.DongPhienAsync(phien, this, biTuChoi: true);
+            }
+            else if (ketQua.ThanhCong)
             {
                 await TaiDuLieuAsync(hienSpinnerToanTrang: false);
             }
-            else
+            else if (ketQua.Loi is not null)
             {
-                await DisplayAlertAsync("Không thực hiện được", thongBaoLoi, "OK");
+                await DisplayAlertAsync("Chưa ghi nhận ODO", ketQua.Loi, "OK");
             }
         }
         finally
         {
-            nut.IsEnabled = true;
+            if (shell.LaPhienHienTai(phien)) nut.IsEnabled = true;
         }
     }
 
@@ -124,36 +241,10 @@ public partial class TrangChuPage : ContentPage
     {
         if (sender is not Button nut || nut.BindingContext is not ChuyenHomNayItem chuyen) return;
 
-        await Navigation.PushAsync(new KyNhanPage(chuyen.PhanCongId, chuyen.MaDon ?? string.Empty, chuyen.KhachHang ?? string.Empty));
-    }
-
-    private async Task<string?> GuiBatDauAsync(int phanCongId, KetQuaOdo odo)
-    {
-        try
-        {
-            var token = await SecureStorage.Default.GetAsync("jwt_token");
-
-            using var yeuCau = new HttpRequestMessage(
-                HttpMethod.Post, $"{ApiBaseUrl}/api/trangchu/chuyen/{phanCongId}/bat-dau")
-            {
-                Content = JsonContent.Create(new
-                {
-                    odoBatDau = odo.Odo,
-                    anhOdoPublicId = odo.AnhPublicId
-                })
-            };
-            yeuCau.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-
-            using var phanHoi = await _httpClient.SendAsync(yeuCau);
-            if (phanHoi.IsSuccessStatusCode) return null;
-
-            return await OdoHelper.DocThongBaoLoiAsync(phanHoi)
-                ?? "Chuyến có thể đã được cập nhật. Hãy kéo xuống để làm mới danh sách.";
-        }
-        catch (Exception)
-        {
-            return "Không kết nối được máy chủ, vui lòng thử lại.";
-        }
+        var phien = _phienHienThi;
+        if (Shell.Current is not AppShell shell || phien is null || !shell.LaPhienHienTai(phien)) return;
+        await Navigation.PushAsync(new KyNhanPage(chuyen.PhanCongId, chuyen.MaDon ?? string.Empty,
+            chuyen.KhachHang ?? string.Empty, phien));
     }
 }
 

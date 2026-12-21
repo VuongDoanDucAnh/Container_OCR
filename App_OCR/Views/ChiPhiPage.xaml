@@ -1,74 +1,64 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="App_OCR.ChiPhiPage"
-             Title="Chi phí xăng dầu"
-             BackgroundColor="{StaticResource JadeSoft}">
-
-    <Grid RowDefinitions="Auto,*" Padding="0">
-
-        <Border Grid.Row="0"
-                StrokeShape="RoundRectangle 0,0,20,20"
-                Stroke="Transparent"
-                BackgroundColor="{StaticResource JadePrimary}"
-                Padding="20,18,20,20">
-            <VerticalStackLayout Spacing="10">
-                <Label Text="Báo chi phí xăng dầu" FontSize="18" FontAttributes="Bold" TextColor="White" />
-
-                <Button x:Name="BtnQuetHoaDon" Text="Quét hóa đơn tự động"
-                        BackgroundColor="Transparent" TextColor="White"
-                        BorderColor="White" BorderWidth="1"
-                        HeightRequest="44" CornerRadius="10"
-                        Clicked="BtnQuetHoaDon_Clicked" />
-
-                <Entry x:Name="EdSoTien" Placeholder="Số tiền đã chi (đ)" Keyboard="Numeric"
-                       TextColor="White" PlaceholderColor="{StaticResource JadeSoft}" />
-                <Entry x:Name="EdGiaDau" Placeholder="Giá dầu (đ/lít)" Keyboard="Numeric"
-                       TextColor="White" PlaceholderColor="{StaticResource JadeSoft}" />
-                <Entry x:Name="EdSoLit" Placeholder="Số lít đã đổ" Keyboard="Numeric"
-                       TextColor="White" PlaceholderColor="{StaticResource JadeSoft}" />
-                <Entry x:Name="EdGhiChu" Placeholder="Ghi chú (không bắt buộc)"
-                       TextColor="White" PlaceholderColor="{StaticResource JadeSoft}" />
-
-                <Button x:Name="BtnGuiChiPhi" Text="Gửi báo chi phí"
-                        BackgroundColor="White" TextColor="{StaticResource JadeDark}"
-                        FontAttributes="Bold" HeightRequest="46" CornerRadius="10"
-                        Clicked="BtnGuiChiPhi_Clicked" />
-
-                <Label x:Name="LblKetQua" Text="" TextColor="White" FontSize="13" HorizontalOptions="Center" />
+             x:Class="App_OCR.ChiPhiPage" Title="Chi phí xăng dầu" BackgroundColor="{StaticResource Surface}">
+    <Grid RowDefinitions="3*,Auto,*" SafeAreaEdges="SoftInput">
+        <ScrollView x:Name="VungNhapChiPhi">
+            <VerticalStackLayout Padding="20,16" Spacing="12">
+                <Label Text="Chi phí xăng dầu" Style="{StaticResource Headline}" SemanticProperties.HeadingLevel="Level1" />
+                <Button x:Name="BtnQuetHoaDon" Text="Quét hóa đơn" ImageSource="tab_chuphinh.png"
+                        ContentLayout="Left,8" Style="{StaticResource SecondaryAction}" Clicked="BtnQuetHoaDon_Clicked" />
+                <Label Text="Số tiền đã chi" Style="{StaticResource FieldLabel}" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Entry x:Name="EdSoTien" Placeholder="0" Keyboard="Numeric" ReturnType="Next" FontSize="22" />
+                    <Label Grid.Column="1" Text="đ" VerticalOptions="Center" />
+                </Grid>
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="4">
+                    <Label Text="Giá dầu" Style="{StaticResource FieldLabel}" />
+                    <Label Grid.Column="1" Text="Lượng dầu" Style="{StaticResource FieldLabel}" />
+                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+                        <Entry x:Name="EdGiaDau" Placeholder="0" Keyboard="Numeric" ReturnType="Next" />
+                        <Label Grid.Column="1" Text="đ/lít" VerticalOptions="Center" />
+                    </Grid>
+                    <Grid Grid.Row="1" Grid.Column="1" ColumnDefinitions="*,Auto">
+                        <Entry x:Name="EdSoLit" Placeholder="0" Keyboard="Numeric" ReturnType="Next" />
+                        <Label Grid.Column="1" Text="lít" VerticalOptions="Center" />
+                    </Grid>
+                </Grid>
+                <Label Text="Nhập tiền bằng số nguyên, không dùng dấu phân cách. Số lít có thể dùng dấu phẩy hoặc dấu chấm thập phân." Style="{StaticResource Caption}" />
+                <Entry x:Name="EdGhiChu" Placeholder="Ghi chú" ReturnType="Done" />
+                <Button x:Name="BtnGuiChiPhi" Text="Gửi báo chi phí" Clicked="BtnGuiChiPhi_Clicked" />
+                <Label x:Name="LblKetQua" Text="">
+                    <Label.Triggers>
+                        <Trigger TargetType="Label" Property="Text" Value=""><Setter Property="IsVisible" Value="False" /></Trigger>
+                    </Label.Triggers>
+                </Label>
             </VerticalStackLayout>
-        </Border>
-
-        <Grid Grid.Row="1" RowDefinitions="Auto,*" Padding="16">
-            <Label Grid.Row="0" Text="Lịch sử đã gửi" FontSize="16" FontAttributes="Bold"
-                   TextColor="{StaticResource JadeDark}" Margin="0,0,0,10" />
-
-            <RefreshView Grid.Row="1" x:Name="RvChiPhi" Refreshing="RvChiPhi_Refreshing">
-                <CollectionView x:Name="CvChiPhi">
-                    <CollectionView.EmptyView>
-                        <Label Text="Chưa gửi chi phí nào" HorizontalOptions="Center"
-                               TextColor="{StaticResource Gray500}" Margin="0,30,0,0" />
-                    </CollectionView.EmptyView>
-                    <CollectionView.ItemTemplate>
-                        <DataTemplate>
-                            <Border StrokeShape="RoundRectangle 10" Margin="0,0,0,10" Padding="14" BackgroundColor="White">
-                                <VerticalStackLayout Spacing="4">
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <Label Grid.Column="0" Text="{Binding SoTienHienThi}" FontSize="16"
-                                               FontAttributes="Bold" TextColor="{StaticResource JadePrimary}" />
-                                        <Label Grid.Column="1" Text="{Binding TrangThaiHienThi}" FontSize="12"
-                                               TextColor="{Binding MauTrangThai}" />
-                                    </Grid>
-                                    <Label Text="{Binding ChiTietHienThi}" FontSize="12" TextColor="{StaticResource Gray500}" />
-                                    <Label Text="{Binding GhiChu}" FontSize="12" IsVisible="{Binding CoGhiChu}" />
-                                    <Label Text="{Binding ThoiGianHienThi}" FontSize="11" TextColor="{StaticResource Gray400}" />
-                                </VerticalStackLayout>
-                            </Border>
-                        </DataTemplate>
-                    </CollectionView.ItemTemplate>
-                </CollectionView>
-            </RefreshView>
-        </Grid>
+        </ScrollView>
+        <VerticalStackLayout Grid.Row="1" Padding="20,0" Spacing="8">
+            <BoxView HeightRequest="1" />
+            <Label Text="Chi phí đã gửi" Style="{StaticResource Title}" SemanticProperties.HeadingLevel="Level2" />
+        </VerticalStackLayout>
+        <RefreshView Grid.Row="2" x:Name="RvChiPhi" Refreshing="RvChiPhi_Refreshing">
+            <CollectionView x:Name="CvChiPhi" Margin="20,4,20,0" SelectionMode="None">
+                <CollectionView.EmptyView>
+                    <Label Text="Chưa có chi phí đã gửi" Padding="0,8" TextColor="{StaticResource Gray500}" />
+                </CollectionView.EmptyView>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate>
+                        <VerticalStackLayout Padding="0,8" Spacing="4">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Label Text="{Binding SoTienHienThi}" Style="{StaticResource Title}" />
+                                <Label Grid.Column="1" Text="{Binding TrangThaiHienThi}" TextColor="{Binding MauTrangThai}" VerticalOptions="Center" />
+                            </Grid>
+                            <Label Text="{Binding ChiTietHienThi}" />
+                            <Label Text="{Binding GhiChu}" IsVisible="{Binding CoGhiChu}" />
+                            <Label Text="{Binding ThoiGianHienThi}" Style="{StaticResource Caption}" />
+                            <BoxView HeightRequest="1" />
+                        </VerticalStackLayout>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </RefreshView>
     </Grid>
-
 </ContentPage>
