@@ -12,7 +12,15 @@
             <BoxView HeightRequest="1" />
             <VerticalStackLayout Spacing="4">
                 <Label Text="Người nhận hàng" Style="{StaticResource FieldLabel}" />
-                <Entry x:Name="TxtNguoiKyTen" Placeholder="Nhập họ tên người ký" ClearButtonVisibility="WhileEditing" ReturnType="Done" />
+                <Border Stroke="#7D858E" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="White" Padding="8,0" MinimumHeightRequest="48">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference TxtNguoiKyTen}, Path=IsFocused, x:DataType=Entry}" Value="True">
+                            <Setter Property="Stroke" Value="#1D4E89" />
+                            <Setter Property="StrokeThickness" Value="2" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Entry BackgroundColor="White" TextColor="#1B1F23" PlaceholderColor="#5B6168" x:Name="TxtNguoiKyTen" Placeholder="Nhập họ tên người ký" ClearButtonVisibility="WhileEditing" ReturnType="Done" />
+                </Border>
             </VerticalStackLayout>
             <Grid>
                 <Button x:Name="BtnChupBienBan" Style="{StaticResource SecondaryAction}" TextColor="Transparent"

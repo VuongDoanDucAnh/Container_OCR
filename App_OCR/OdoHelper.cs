@@ -83,12 +83,12 @@ internal static class OdoHelper
             await LuuBanNhapAsync(viTri, banNhap);
             var thongDiep = ketQua.ThanhCong
                 ? ketQua.CanhBao ?? "Kiểm tra số ODO tổng theo km trên đồng hồ rồi xác nhận."
-                : "Dịch vụ đọc đồng hồ đang gián đoạn. Hãy nhập số ODO tổng đang hiển thị theo km.";
+                : "Nhập ODO tổng (km) trên đồng hồ, không nhập TRIP.";
             var tieuDe = moc == MocBatDau ? "ODO lúc bắt đầu chuyến" : "ODO lúc kết thúc chuyến";
             while (true)
             {
                 phien.Huy.ThrowIfCancellationRequested();
-                var nhap = await trang.DisplayPromptAsync(tieuDe, thongDiep, "Xác nhận", "Để sau", "Số ODO (km)", 7,
+                var nhap = await trang.DisplayPromptAsync(tieuDe, thongDiep, "Xác nhận", "Để sau", "Nhập ODO (km)", 7,
                     Keyboard.Numeric, ketQua.Odo?.ToString(CultureInfo.InvariantCulture) ?? "");
                 phien.Huy.ThrowIfCancellationRequested();
                 if (nhap is null) return new();
@@ -100,7 +100,7 @@ internal static class OdoHelper
                     return await GuiBanNhapAsync(phien, viTri, banNhap);
                 }
 
-                thongDiep = "Số ODO không hợp lệ, vui lòng nhập tối đa 7 chữ số.";
+                thongDiep = "Nhập ODO tổng, tối đa 7 chữ số.";
             }
         }
         catch (OperationCanceledException) when (phien.Huy.IsCancellationRequested)
@@ -125,7 +125,7 @@ internal static class OdoHelper
         }
         catch (Exception)
         {
-            return new(Loi: "Không thể xử lý ảnh hoặc mở bản nháp ODO. Vui lòng thử lại.");
+            return new(Loi: "Chưa xử lý được ảnh hoặc bản nháp ODO. Thử lại sau.");
         }
         finally
         {
@@ -200,6 +200,11 @@ internal static class OdoHelper
         }
 
         if (phanHoi is { HetPhien: true }) return new(HetPhien: true);
+        if (viTri.Moc == MocKetThuc && phanHoi is { ThanhCong: false, MaLoi: "ODO_KET_THUC_NHO_HON_BAT_DAU" })
+        {
+            await LuuBanNhapAsync(viTri, banNhap with { Odo = null });
+            return new(Loi: "ODO cuối nhỏ hơn ODO đầu. Ảnh và ký nhận đã được giữ. Mở lại mốc kết thúc để sửa số ODO.");
+        }
         if (phanHoi is not { ThanhCong: true })
             return new(Loi: ThongBaoLoi(phanHoi, "Máy chủ chưa xác nhận đã lưu. Bản nháp vẫn được giữ."));
 

@@ -63,6 +63,14 @@ class KiemThuHauXuLyXang(unittest.TestCase):
         self.assertEqual(ket_qua["du_lieu"]["dong_thuan_phan_tram"], 50.0)
         self.assertNotIn("so_lit", ket_qua["du_lieu"])
 
+    def test_dong_ho_co_co_the_mat_so_dau(self):
+        for so, khac in (("729816", "1729816"), ("0123456", "123456")):
+            a, b = so_man_hinh(so, .52), so_man_hinh(khac, .52)
+            kq = tong_hop_xang([[a], [a], [a], [b]])
+            self.assertEqual(kq["trang_thai"], "MAU_THUAN")
+            self.assertNotIn("chi_so_cong_don", kq["du_lieu"])
+            self.assertNotIn("so_lit", kq["du_lieu"])
+
     def test_voting_hoa_khong_chon_chi_so(self):
         a = so_man_hinh("123456", .52)
         b = so_man_hinh("123458", .52)
@@ -89,8 +97,8 @@ class KiemThuHopDongPaddle(unittest.TestCase):
         with patch.object(app.state, "ocr_odo", object(), create=True), patch.object(
             app.state, "ocr_xang", None, create=True
         ):
-            sk_odo = self.http.get("/suc-khoe")
-            sk_xang = self.http.get("/suc-khoe?loai=xang")
+            sk_odo = self.http.get("/trang-thai?loai=odo")
+            sk_xang = self.http.get("/trang-thai?loai=xang")
             doc_xang = self.http.post("/doc-hoa-don", files=self.files)
         self.assertEqual(sk_odo.status_code, 200)
         self.assertEqual(set(sk_odo.json()), {"phien_ban", "ma_truy_vet", "mo_phong", "trang_thai", "san_sang_model"})
@@ -148,6 +156,20 @@ class KiemThuHopDongPaddle(unittest.TestCase):
             self.assertEqual(phan_hoi.json()["ma_ly_do"], ma_ly_do)
             self.assertIsNone(phan_hoi.json()["du_lieu"]["odo_tong"])
             self.assertIsNone(phan_hoi.json()["du_lieu"]["don_vi"])
+
+    def test_odo_loa_che_so_khong_dien_san(self):
+        for loa in (True, False):
+            vung = np.zeros((100, 220, 3), dtype=np.uint8)
+            if loa:
+                vung[:, 100:106] = 240
+            with self.subTest(loa=loa), patch.object(app.state, "ocr_odo", object(), create=True), patch(
+                "paddle_service.chuan_bi_vung_odo", return_value=vung
+            ), patch("paddle_service.doc_anh_ocr", return_value=[
+                hop_chu("ODO", 30, 40, w=26), hop_chu("35165 KM", 64, 40, w=110)
+            ]):
+                kq = self.http.post("/doc-odo", files=self.files, headers={"X-AoDA-Ocr-Budget-Ms": "29000"}).json()
+                self.assertEqual(kq["trang_thai"], "CAN_XAC_NHAN")
+                self.assertEqual(kq["du_lieu"]["odo_tong"], None if loa else 35165)
 
     def test_odo_chi_ghep_don_vi_km_doc_duoc_cung_dong(self):
         for chu, y, don_vi in (("km", 40, "km"), ("km/h", 40, None), ("km", 105, None)):

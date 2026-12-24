@@ -23,7 +23,7 @@ public partial class AppShell : Shell
         }
         catch (Exception)
         {
-            await DisplayAlertAsync("Không mở được phiên đăng nhập", "Vui lòng mở lại ứng dụng và thử lại.", "OK");
+            await DisplayAlertAsync("Không mở được phiên đăng nhập", "Mở lại ứng dụng rồi thử lại.", "OK");
         }
     }
 
@@ -71,7 +71,7 @@ public partial class AppShell : Shell
             if (biTuChoi)
             {
                 await trang.DisplayAlertAsync("Phiên đăng nhập không còn hợp lệ",
-                    "Vui lòng đăng nhập lại. Nếu vẫn gặp lỗi, hãy liên hệ quản lý để kiểm tra tài khoản.", "OK");
+                    "Đăng nhập lại. Nếu lỗi vẫn còn, liên hệ quản lý để kiểm tra tài khoản.", "OK");
             }
 
             await GoToAsync("//trangchu");

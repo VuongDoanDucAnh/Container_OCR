@@ -126,13 +126,13 @@ public partial class TrangChuPage : ContentPage
             }
             else
             {
-                await DisplayAlertAsync("Lỗi", $"Không tải được trang chủ: {phanHoi.StatusCode}", "OK");
+                await DisplayAlertAsync("Lỗi", "Không tải được trang chủ. Thử lại sau.", "OK");
             }
         }
         catch (Exception)
         {
             if (lanTai == _lanTai && (phien is null || shell.LaPhienHienTai(phien)))
-                await DisplayAlertAsync("Không tải được trang chủ", "Vui lòng kiểm tra kết nối rồi thử lại.", "OK");
+                await DisplayAlertAsync("Không tải được trang chủ", "Kiểm tra kết nối rồi thử lại.", "OK");
         }
         finally
         {
@@ -195,7 +195,7 @@ public partial class TrangChuPage : ContentPage
         }
         catch (Exception)
         {
-            await DisplayAlertAsync("Không mở được bản đồ", "Vui lòng kiểm tra đã cài Google Maps trên máy.", "OK");
+            await DisplayAlertAsync("Không mở được bản đồ", "Kiểm tra xem máy đã cài Google Maps chưa.", "OK");
         }
     }
     private async void BtnChiPhi_Clicked(object sender, EventArgs e)

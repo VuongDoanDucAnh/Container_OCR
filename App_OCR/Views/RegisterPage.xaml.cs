@@ -16,6 +16,7 @@ public partial class RegisterPage : ContentPage
     public RegisterPage()
     {
         InitializeComponent();
+        VienONhap.AnGachChan(EntryMaTaiXe, EntryHoTen, EntryUsername, EntryPassword);
     }
 
     protected override void OnAppearing()
@@ -54,7 +55,7 @@ public partial class RegisterPage : ContentPage
             string.IsNullOrWhiteSpace(EntryUsername.Text) ||
             string.IsNullOrWhiteSpace(EntryPassword.Text))
         {
-            LblKetQua.Text = "Vui lòng điền đầy đủ thông tin";
+            LblKetQua.Text = "Nhập đủ thông tin.";
             return;
         }
 
@@ -87,11 +88,11 @@ public partial class RegisterPage : ContentPage
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
         {
-            LblKetQua.Text = "Chưa kết nối được máy chủ AoDA. Vui lòng thử lại.";
+            LblKetQua.Text = "Kiểm tra kết nối rồi thử lại.";
         }
         catch (Exception)
         {
-            LblKetQua.Text = "Chưa thể hoàn tất đăng ký. Vui lòng thử lại.";
+            LblKetQua.Text = "Chưa đăng ký được. Thử lại sau.";
         }
         finally
         {
@@ -104,7 +105,7 @@ public partial class RegisterPage : ContentPage
     private static async Task<string> DocLoiDangKyAsync(HttpResponseMessage response)
     {
         if (response.StatusCode != HttpStatusCode.BadRequest)
-            return "Chưa thể đăng ký lúc này. Vui lòng thử lại sau.";
+            return "Chưa đăng ký được. Thử lại sau.";
 
         try
         {
@@ -116,7 +117,7 @@ public partial class RegisterPage : ContentPage
                 {
                     "Username đã tồn tại" => "Tên đăng nhập đã được sử dụng.",
                     "Mã tài xế đã tồn tại" => "Mã tài xế đã được đăng ký.",
-                    _ => "Vui lòng kiểm tra lại thông tin đã nhập."
+                    _ => "Kiểm tra lại thông tin đã nhập."
                 };
             }
         }
@@ -124,6 +125,6 @@ public partial class RegisterPage : ContentPage
         {
         }
 
-        return "Vui lòng kiểm tra lại thông tin đã nhập.";
+        return "Kiểm tra lại thông tin đã nhập.";
     }
 }

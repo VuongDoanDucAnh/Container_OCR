@@ -65,6 +65,7 @@ public sealed class OcrShadowService : BackgroundService
     {
         "SHADOW" => CheDoContainer.Shadow,
         "OCRFIRST" => CheDoContainer.OcrFirst,
+        "OCRONLY" => CheDoContainer.OcrOnly,
         _ => CheDoContainer.Gemini
     };
 
@@ -144,6 +145,7 @@ public sealed class OcrShadowService : BackgroundService
     {
         "SHADOW" => CheDoOdo.Shadow,
         "OCRFIRST" => CheDoOdo.OcrFirst,
+        "OCRONLY" => CheDoOdo.OcrOnly,
         null when _odo is not null => CheDoOdo.Shadow,
         _ => CheDoOdo.Gemini
     };
@@ -221,6 +223,7 @@ public sealed class OcrShadowService : BackgroundService
     {
         "SHADOW" => CheDoNhienLieu.Shadow,
         "OCRFIRST" => CheDoNhienLieu.OcrFirst,
+        "OCRONLY" => CheDoNhienLieu.OcrOnly,
         null when _nhienLieu is not null => CheDoNhienLieu.Shadow,
         _ => CheDoNhienLieu.Gemini
     };
@@ -677,9 +680,9 @@ public sealed class OcrShadowService : BackgroundService
     private static bool? Khop(decimal? a, decimal? b) => a.HasValue && b.HasValue ? a == b : null;
 
     internal sealed record DichVu(string Loai, Uri Url, TimeSpan Timeout);
-    internal enum CheDoContainer { Gemini, Shadow, OcrFirst }
-    internal enum CheDoOdo { Gemini, Shadow, OcrFirst }
-    internal enum CheDoNhienLieu { Gemini, Shadow, OcrFirst }
+    internal enum CheDoContainer { Gemini, Shadow, OcrFirst, OcrOnly }
+    internal enum CheDoOdo { Gemini, Shadow, OcrFirst, OcrOnly }
+    internal enum CheDoNhienLieu { Gemini, Shadow, OcrFirst, OcrOnly }
     internal sealed record KetQuaNhienLieuTrucTiep(string TrangThai, bool LoiKyThuat = false, int? SoLuot = null,
         string? LoaiAnh = null, string? MaLyDo = null, decimal? SoLit = null, decimal? DonGia = null,
         decimal? ThanhTien = null, string? ChiSoCongDon = null);

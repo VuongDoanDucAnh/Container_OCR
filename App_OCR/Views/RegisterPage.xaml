@@ -17,14 +17,46 @@
             <Label Text="Đăng ký tài xế" Style="{StaticResource Headline}" SemanticProperties.HeadingLevel="Level1" />
             <VerticalStackLayout Spacing="2">
                 <Label Text="Mã tài xế" Style="{StaticResource FieldLabel}" />
-                <Entry x:Name="EntryMaTaiXe" Placeholder="Nhập mã tài xế" ReturnType="Next" />
+                <Border Stroke="#7D858E" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="White" Padding="8,0" MinimumHeightRequest="48">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EntryMaTaiXe}, Path=IsFocused, x:DataType=Entry}" Value="True">
+                            <Setter Property="Stroke" Value="#1D4E89" />
+                            <Setter Property="StrokeThickness" Value="2" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Entry BackgroundColor="White" TextColor="#1B1F23" PlaceholderColor="#5B6168" x:Name="EntryMaTaiXe" ReturnType="Next" />
+                </Border>
                 <Label Text="Họ tên" Style="{StaticResource FieldLabel}" Margin="0,8,0,0" />
-                <Entry x:Name="EntryHoTen" Placeholder="Nhập họ tên" ReturnType="Next" />
+                <Border Stroke="#7D858E" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="White" Padding="8,0" MinimumHeightRequest="48">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EntryHoTen}, Path=IsFocused, x:DataType=Entry}" Value="True">
+                            <Setter Property="Stroke" Value="#1D4E89" />
+                            <Setter Property="StrokeThickness" Value="2" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Entry BackgroundColor="White" TextColor="#1B1F23" PlaceholderColor="#5B6168" x:Name="EntryHoTen" ReturnType="Next" />
+                </Border>
                 <Label Text="Tên đăng nhập" Style="{StaticResource FieldLabel}" Margin="0,8,0,0" />
-                <Entry x:Name="EntryUsername" Placeholder="Nhập tên đăng nhập" ReturnType="Next"
+                <Border Stroke="#7D858E" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="White" Padding="8,0" MinimumHeightRequest="48">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EntryUsername}, Path=IsFocused, x:DataType=Entry}" Value="True">
+                            <Setter Property="Stroke" Value="#1D4E89" />
+                            <Setter Property="StrokeThickness" Value="2" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Entry BackgroundColor="White" TextColor="#1B1F23" PlaceholderColor="#5B6168" x:Name="EntryUsername" ReturnType="Next"
                        IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                </Border>
                 <Label Text="Mật khẩu" Style="{StaticResource FieldLabel}" Margin="0,8,0,0" />
-                <Entry x:Name="EntryPassword" Placeholder="Nhập mật khẩu" IsPassword="True" ReturnType="Done" />
+                <Border Stroke="#7D858E" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="White" Padding="8,0" MinimumHeightRequest="48">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EntryPassword}, Path=IsFocused, x:DataType=Entry}" Value="True">
+                            <Setter Property="Stroke" Value="#1D4E89" />
+                            <Setter Property="StrokeThickness" Value="2" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Entry BackgroundColor="White" TextColor="#1B1F23" PlaceholderColor="#5B6168" x:Name="EntryPassword" IsPassword="True" ReturnType="Done" />
+                </Border>
             </VerticalStackLayout>
             <Label x:Name="LblKetQua" Text="" TextColor="{StaticResource StatusErrorText}">
                 <Label.Triggers>

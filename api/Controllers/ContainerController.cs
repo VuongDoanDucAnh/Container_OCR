@@ -80,7 +80,8 @@ public class ContainerController : ControllerBase
     {
         var dongHo = Stopwatch.StartNew();
         var cheDo = _ocrShadow.LayCheDoContainer();
-        bool ocrFirst = cheDo == OcrShadowService.CheDoContainer.OcrFirst;
+        bool chiOcr = cheDo == OcrShadowService.CheDoContainer.OcrOnly;
+        bool ocrFirst = chiOcr || cheDo == OcrShadowService.CheDoContainer.OcrFirst;
         bool dangXacNhan = xacNhan || phieuXacNhan is not null || maContainerXacNhan is not null;
         int driverId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -190,7 +191,7 @@ public class ContainerController : ControllerBase
         huyNhanDien.CancelAfter(conLai);
         if (ocrFirst)
         {
-            return await DocOcrFirstAsync(driverId, anhBytes, kieuAnh, maYeuCau, thongTin, hoTroXacNhan, dongHo, huyNhanDien.Token);
+            return await DocOcrFirstAsync(driverId, anhBytes, kieuAnh, maYeuCau, thongTin, hoTroXacNhan, chiOcr, dongHo, huyNhanDien.Token);
         }
 
         var doiChieu = cheDo == OcrShadowService.CheDoContainer.Shadow
@@ -516,7 +517,7 @@ public class ContainerController : ControllerBase
     }
 
     private async Task<IActionResult> DocOcrFirstAsync(int driverId, byte[] anh, string kieuNoiDung, Guid? maYeuCau,
-        ThongTinQuet thongTin, bool hoTroXacNhan, Stopwatch dongHo, CancellationToken huy)
+        ThongTinQuet thongTin, bool hoTroXacNhan, bool chiOcr, Stopwatch dongHo, CancellationToken huy)
     {
         OcrShadowService.KetQuaContainerTrucTiep ketQuaFastApi;
         var batDauOcr = Stopwatch.GetTimestamp();
@@ -536,7 +537,7 @@ public class ContainerController : ControllerBase
                 ketQuaFastApi = await _ocrShadow.DocContainerTruocAsync(anh, kieuNoiDung, nganSachOcr, batDauOcr, huyOcr.Token);
                 huyOcr.Token.ThrowIfCancellationRequested();
             }
-            catch (OperationCanceledException) when (huyOcr.IsCancellationRequested)
+            catch (OperationCanceledException) when (huyOcr.IsCancellationRequested || (chiOcr && !HttpContext.RequestAborted.IsCancellationRequested))
             {
                 HttpContext.RequestAborted.ThrowIfCancellationRequested();
                 ketQuaFastApi = new("TIMEOUT_HTTP", []);
@@ -544,8 +545,8 @@ public class ContainerController : ControllerBase
         }
 
         var (trangThai, ungVien) = ketQuaFastApi;
-        _logger.LogInformation("Container OCR First FastApi={TrangThaiFastApi} MaYeuCau={MaYeuCau} MaTruyVet={MaTruyVet} DoTreMs={DoTreMs}",
-            trangThai, maYeuCau, HttpContext.TraceIdentifier, dongHo.ElapsedMilliseconds);
+        _logger.LogInformation("Container {CheDo} FastApi={TrangThaiFastApi} MaYeuCau={MaYeuCau} MaTruyVet={MaTruyVet} DoTreMs={DoTreMs}",
+            chiOcr ? "OcrOnly" : "OcrFirst", trangThai, maYeuCau, HttpContext.TraceIdentifier, dongHo.ElapsedMilliseconds);
 
         if (trangThai == "ANH_BI_TU_CHOI")
         {
@@ -573,6 +574,17 @@ public class ContainerController : ControllerBase
         if (trangThai is "DOC_DUOC" or "CAN_XAC_NHAN" or "MAU_THUAN")
         {
             return PhanHoiCanXacNhan(trangThai, "FastApi", driverId, maYeuCau, thongTin, anh, hoTroXacNhan, ungVien);
+        }
+
+        if (chiOcr)
+        {
+            _logger.LogInformation("OcrOnly Container {TrangThai} - chờ thử lại", trangThai);
+            return StatusCode(503, new
+            {
+                thanhCong = false,
+                maLoi = "HET_LUOT",
+                huongGiaiQuyet = "Chưa đọc được mã. Giữ ảnh để thử lại sau."
+            });
         }
 
         if (huy.IsCancellationRequested || NganSachNhanDien - dongHo.Elapsed < NganSachGeminiToiThieu)

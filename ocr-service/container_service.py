@@ -14,6 +14,7 @@ from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from PIL import Image
+from PIL.Image import open as mo_anh
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -116,7 +117,7 @@ class KetQuaCoBan(BaseModel):
     ma_truy_vet: UUID
 
 
-class SucKhoe(KetQuaCoBan):
+class TrangThaiDichVu(KetQuaCoBan):
     trang_thai: str = "OK"
     san_sang_mo_phong: bool = True
     san_sang_model: bool = False
@@ -181,14 +182,14 @@ async def xu_ly_loi_du_lieu(_: Request, loi: RequestValidationError) -> JSONResp
 
 def kiem_tra_dinh_dang(du_lieu: bytes, kieu_gui: str | None) -> None:
     try:
-        with Image.open(BytesIO(du_lieu)) as hinh:
+        with mo_anh(BytesIO(du_lieu)) as hinh:
             kieu_anh = DINH_DANG_ANH.get(hinh.format)
             if kieu_anh is None or kieu_anh != kieu_gui:
                 raise loi_http(415, "DINH_DANG_KHONG_HO_TRO", "Chỉ nhận ảnh JPEG hoặc PNG với đúng kiểu nội dung")
             if hinh.width * hinh.height > GIOI_HAN_DIEM_ANH:
                 raise loi_http(413, "ANH_QUA_NHIEU_DIEM_ANH", "Ảnh vượt giới hạn 25 triệu điểm ảnh")
             hinh.verify()
-        with Image.open(BytesIO(du_lieu)) as hinh:
+        with mo_anh(BytesIO(du_lieu)) as hinh:
             hinh.load()
     except Image.DecompressionBombError:
         raise loi_http(413, "ANH_QUA_NHIEU_DIEM_ANH", "Ảnh vượt giới hạn 25 triệu điểm ảnh") from None
@@ -390,10 +391,10 @@ def tao_ket_qua_that(cac_ma, bat_dau, het_ngan_sach=False) -> KetQuaContainer:
     )
 
 
-@app.get("/suc-khoe")
-def suc_khoe(yeu_cau: Request) -> SucKhoe:
+@app.get("/trang-thai")
+def trang_thai(yeu_cau: Request) -> TrangThaiDichVu:
     san_sang = getattr(yeu_cau.app.state, "mo_hinh", None) is not None
-    return SucKhoe(
+    return TrangThaiDichVu(
         ma_truy_vet=uuid4(),
         trang_thai="OK" if MO_PHONG or san_sang else "CHUA_SAN_SANG",
         san_sang_mo_phong=MO_PHONG,
@@ -444,9 +445,33 @@ async def doc_container(yeu_cau: Request, anh: UploadFile = File(...), kich_ban:
             gioi_han_ms = min(gioi_han_ms, int(header))
 
         ngan_sach = NganSachSuyLuan(bat_dau + gioi_han_ms / 1000)
+        trang_thai_dich_vu = yeu_cau.app.state
+        luot_cu = getattr(trang_thai_dich_vu, "luot_container", None)
+        if luot_cu is not None and not luot_cu.done():
+            raise loi_http(503, "DICH_VU_DANG_BAN", "Dịch vụ đang xử lý ảnh khác")
+        con_lai = ngan_sach.han_gio - perf_counter()
+        if con_lai <= 0:
+            raise loi_http(503, "HET_NGAN_SACH", "Đã hết thời gian đọc ảnh")
+        luot = asyncio.get_running_loop().run_in_executor(
+            None, nhan_dien_bon_goc, du_lieu, mo_hinh, bat_dau, ngan_sach
+        )
+        trang_thai_dich_vu.luot_container = luot
+
+        def ket_thuc(tac_vu):
+            if trang_thai_dich_vu.luot_container is tac_vu:
+                trang_thai_dich_vu.luot_container = None
+            if not tac_vu.cancelled():
+                tac_vu.exception()
+
+        luot.add_done_callback(ket_thuc)
         theo_doi = asyncio.create_task(doi_ngat_ket_noi(yeu_cau, ngan_sach.ngat_ket_noi))
         try:
-            cac_ma = await run_in_threadpool(nhan_dien_bon_goc, du_lieu, mo_hinh, bat_dau, ngan_sach)
+            xong, _ = await asyncio.wait({luot}, timeout=con_lai)
+            if not xong:
+                ngan_sach.ngat_ket_noi.set()
+                LOGGER.warning("OCR Container quá hạn, chờ lượt cũ kết thúc: ngan_sach_ms=%s", gioi_han_ms)
+                raise loi_http(503, "HET_NGAN_SACH", "Đã hết thời gian đọc ảnh")
+            cac_ma = luot.result()
         except asyncio.CancelledError:
             ngan_sach.ngat_ket_noi.set()
             raise

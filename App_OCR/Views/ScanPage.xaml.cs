@@ -28,13 +28,14 @@ public partial class ScanPage : ContentPage
     public ScanPage()
     {
         InitializeComponent();
+        VienONhap.AnGachChan(PkLoaiHinh, EdDiaDiem, _oMaContainer);
         _dongBo = new DongBoAnh(_hangDoi, _httpClient, ApiBaseUrl);
         TaoKhungXacNhan();
     }
 
     private void TaoKhungXacNhan()
     {
-        var tieuDe = new Label { Text = "Xác nhận mã container" };
+        var tieuDe = new Label { Text = "Kiểm tra mã container" };
         tieuDe.SetDynamicResource(StyleProperty, "Title");
         SemanticProperties.SetHint(_oMaContainer, "Mã container để đối chiếu với ảnh gốc");
         _nutXemXacNhan.SetDynamicResource(StyleProperty, "SecondaryAction");
@@ -44,7 +45,30 @@ public partial class ScanPage : ContentPage
         _nutDeSau.Clicked += (_, _) => DatLaiForm();
         _khungXacNhan.Add(tieuDe);
         _khungXacNhan.Add(_lblUngVien);
-        _khungXacNhan.Add(_oMaContainer);
+        _oMaContainer.BackgroundColor = Colors.White;
+        _oMaContainer.TextColor = Color.FromArgb("#1B1F23");
+        _oMaContainer.PlaceholderColor = Color.FromArgb("#5B6168");
+        var vienMa = new Border
+        {
+            Content = _oMaContainer,
+            Stroke = Color.FromArgb("#7D858E"),
+            StrokeThickness = 1,
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 8 },
+            BackgroundColor = Colors.White,
+            Padding = new Thickness(8, 0),
+            MinimumHeightRequest = 48
+        };
+        _oMaContainer.Focused += (_, _) =>
+        {
+            vienMa.Stroke = Color.FromArgb("#1D4E89");
+            vienMa.StrokeThickness = 2;
+        };
+        _oMaContainer.Unfocused += (_, _) =>
+        {
+            vienMa.Stroke = Color.FromArgb("#7D858E");
+            vienMa.StrokeThickness = 1;
+        };
+        _khungXacNhan.Add(vienMa);
         _khungXacNhan.Add(_nutXacNhan);
         _khungXacNhan.Add(_nutDeSau);
         if (Content is ScrollView { Content: VerticalStackLayout noiDung })
@@ -155,7 +179,7 @@ public partial class ScanPage : ContentPage
     {
         if (!MediaPicker.Default.IsCaptureSupported)
         {
-            LblKetQua.Text = "Thiết bị không hỗ trợ Camera";
+            LblKetQua.Text = "Thiết bị không hỗ trợ camera.";
             return;
         }
 
@@ -183,7 +207,7 @@ public partial class ScanPage : ContentPage
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            LblKetQua.Text = "Không mở được ảnh. Vui lòng chọn lại hoặc chụp ảnh khác.";
+            LblKetQua.Text = "Không mở được ảnh. Chọn ảnh khác hoặc chụp lại.";
             return;
         }
 
@@ -194,7 +218,7 @@ public partial class ScanPage : ContentPage
         ImgPreview.Source = ImageSource.FromStream(() => new MemoryStream(anh));
         VslChoAnh.IsVisible = false;
         BtnChupLai.IsVisible = true;
-        BtnGuiAnh.Text = "Gửi ảnh nhận dạng";
+        BtnGuiAnh.Text = "Gửi ảnh";
         BtnGuiAnh.IsVisible = true;
         PkLoaiHinh.IsEnabled = EdDiaDiem.IsEnabled = true;
         LblKetQua.Text = "";
@@ -246,7 +270,7 @@ public partial class ScanPage : ContentPage
         {
             if (string.IsNullOrEmpty(maTaiXe) || await SecureStorage.Default.GetAsync("ma_tai_xe") != maTaiXe)
             {
-                LblKetQua.Text = "Vui lòng đăng nhập lại để gửi ảnh.";
+                LblKetQua.Text = "Đăng nhập lại để gửi ảnh.";
                 return;
             }
             var muc = _anhChoGui;
@@ -267,7 +291,7 @@ public partial class ScanPage : ContentPage
                     DiaDiem = string.IsNullOrWhiteSpace(EdDiaDiem.Text) ? null : EdDiaDiem.Text.Trim()
                 };
             }
-            LblKetQua.Text = "Đang gửi ảnh nhận dạng…";
+            LblKetQua.Text = "Đang gửi ảnh...";
             var ketQua = await _dongBo.GuiMotAnhAsync(muc, luongMoi);
             if (_duLieuAnh != anh || _maTaiXeHienTai != maTaiXe) return;
             _anhChoGui = muc;
@@ -337,9 +361,13 @@ public partial class ScanPage : ContentPage
         VslChoAnh.IsVisible = false;
         BtnChupLai.IsVisible = true;
         var ungVien = muc.UngVienContainer?.Split(' ', StringSplitOptions.RemoveEmptyEntries) ?? [];
-        _lblUngVien.Text = ungVien.Length == 0
-            ? "Đối chiếu ảnh gốc rồi nhập mã container."
-            : $"Mã gợi ý {string.Join(" · ", ungVien)}. Hãy đối chiếu với ảnh gốc.";
+        _lblUngVien.Text = ungVien switch
+        {
+            [var ma] when System.Text.RegularExpressions.Regex.IsMatch(ma, @"\A[A-Z]{3}[UJZ][0-9]{7}\z") =>
+                $"Mã đọc được là: {ma}. Nếu phát hiện chưa trùng khớp, vui lòng sửa lại.",
+            [] or [_] => "Đối chiếu ảnh gốc rồi nhập mã container.",
+            _ => $"Mã gợi ý {string.Join(" · ", ungVien)}. Hãy đối chiếu với ảnh gốc."
+        };
         _oMaContainer.Text = muc.MaContainerNhap ?? (ungVien.Length == 1 ? ungVien[0] : string.Empty);
         _khungXacNhan.IsVisible = true;
         _nutXemXacNhan.IsVisible = false;
@@ -358,7 +386,7 @@ public partial class ScanPage : ContentPage
         }
 
         DatTrangThaiGui(dangGui: true);
-        LblKetQua.Text = "Đang gửi xác nhận lên máy chủ...";
+        LblKetQua.Text = "Đang gửi xác nhận...";
         try
         {
             var ketQua = await _dongBo.GuiXacNhanAsync(id, _maTaiXeHienTai, ma);
@@ -387,13 +415,13 @@ public partial class ScanPage : ContentPage
             await LayMaTaiXeHienTaiAsync();
             if (string.IsNullOrEmpty(_maTaiXeHienTai))
             {
-                await DisplayAlertAsync("Chưa xác thực", "Vui lòng đăng nhập lại để thực hiện đồng bộ.", "OK");
+                await DisplayAlertAsync("Chưa xác thực", "Đăng nhập lại để đồng bộ ảnh.", "OK");
                 return;
             }
         }
 
         DatTrangThaiGui(true);
-        LblKetQua.Text = "Đang đồng bộ hàng đợi...";
+        LblKetQua.Text = "Đang đồng bộ ảnh...";
 
         try
         {
@@ -402,13 +430,13 @@ public partial class ScanPage : ContentPage
 
             if (tongKet.BoQua)
             {
-                LblKetQua.Text = "Đang có đợt gửi khác chạy, vui lòng chờ";
+                LblKetQua.Text = "Đang gửi ảnh. Chờ một lát.";
                 return;
             }
 
             if (tongKet.HetPhien)
             {
-                LblKetQua.Text = "Phiên đã hết hạn, vui lòng đăng nhập lại";
+                LblKetQua.Text = "Phiên đã hết hạn. Đăng nhập lại.";
                 return;
             }
 

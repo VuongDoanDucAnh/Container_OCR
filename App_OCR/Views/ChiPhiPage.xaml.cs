@@ -21,6 +21,7 @@ public partial class ChiPhiPage : ContentPage
     public ChiPhiPage()
     {
         InitializeComponent();
+        VienONhap.AnGachChan(EdSoTien, EdGiaDau, EdSoLit, EdGhiChu);
 #if ANDROID
         foreach (var oNhap in new[] { EdSoTien, EdGiaDau, EdSoLit })
         {
@@ -86,23 +87,34 @@ public partial class ChiPhiPage : ContentPage
     {
         if (_dangChonAnh || _dangGuiChiPhi) return;
 
-        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
-        {
-            LblKetQua.Text = "Không có mạng, vui lòng nhập tay chi phí";
-            return;
-        }
-
         FileResult? anh = null;
         _dangChonAnh = true;
         CapNhatNutChiPhi();
         try
         {
+            if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
+            {
+                using var huy = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                try
+                {
+                    using var phanHoi = await _httpClient.GetAsync($"{ApiBaseUrl}/trang-thai/hoat-dong", huy.Token);
+                    phanHoi.EnsureSuccessStatusCode();
+                }
+                catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or WebException)
+                {
+                    LblKetQua.Text = "Chưa kết nối được máy chủ AoDA. Bạn có thể nhập tay chi phí.";
+                    return;
+                }
+
+                if (Window is null) return;
+            }
+
             string lua = await DisplayActionSheetAsync(
                 "Ảnh hóa đơn nhiên liệu",
                 "Hủy",
                 null,
                 "Chụp ảnh",
-                "Chọn từ thư viện");
+                "Chọn ảnh");
 
             if (lua == "Chụp ảnh")
             {
@@ -114,14 +126,14 @@ public partial class ChiPhiPage : ContentPage
 
                 anh = await MediaPicker.Default.CapturePhotoAsync();
             }
-            else if (lua == "Chọn từ thư viện")
+            else if (lua == "Chọn ảnh")
             {
                 anh = await MediaPicker.Default.PickPhotoAsync();
             }
         }
         catch (Exception)
         {
-            LblKetQua.Text = "Không mở được ảnh hóa đơn, vui lòng thử lại.";
+            LblKetQua.Text = "Không mở được ảnh hóa đơn. Chọn ảnh khác hoặc chụp lại.";
         }
         finally
         {
@@ -173,7 +185,7 @@ public partial class ChiPhiPage : ContentPage
 
             if (phanHoi.StatusCode == HttpStatusCode.Unauthorized)
             {
-                LblKetQua.Text = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại";
+                LblKetQua.Text = "Phiên đã hết hạn. Đăng nhập lại.";
                 return;
             }
 
@@ -191,13 +203,13 @@ public partial class ChiPhiPage : ContentPage
 
             if (ketQua is null)
             {
-                LblKetQua.Text = "Chưa đọc được hóa đơn. Vui lòng nhập chi phí thủ công.";
+                LblKetQua.Text = "Chưa đọc được hóa đơn. Nhập tay chi phí.";
                 return;
             }
 
             if (!phanHoi.IsSuccessStatusCode || !ketQua.ThanhCong || ketQua.MaLoi == "MAU_THUAN")
             {
-                LblKetQua.Text = ketQua.HuongGiaiQuyet ?? ketQua.Loi ?? "Không đọc được hóa đơn, vui lòng nhập tay";
+                LblKetQua.Text = ketQua.HuongGiaiQuyet ?? ketQua.Loi ?? "Không đọc được hóa đơn. Nhập tay chi phí.";
                 return;
             }
 
@@ -206,12 +218,12 @@ public partial class ChiPhiPage : ContentPage
         catch (OperationCanceledException)
         {
             if (ReferenceEquals(_luotDocHoaDon, huy))
-                LblKetQua.Text = "Hết thời gian chờ đọc hóa đơn, vui lòng thử lại hoặc nhập tay";
+                LblKetQua.Text = "Đọc hóa đơn quá lâu. Thử lại hoặc nhập tay.";
         }
         catch (Exception)
         {
             if (ReferenceEquals(_luotDocHoaDon, huy))
-                LblKetQua.Text = "Không kết nối được máy chủ, vui lòng nhập tay chi phí";
+                LblKetQua.Text = "Mất kết nối. Nhập tay chi phí.";
         }
         finally
         {
@@ -272,11 +284,11 @@ public partial class ChiPhiPage : ContentPage
 
         if (!ketQua.SoLit.HasValue || !ketQua.DonGia.HasValue || !ketQua.ThanhTien.HasValue)
         {
-            canhBao.Add("Còn ô chưa đọc được, vui lòng nhập tay");
+            canhBao.Add("Nhập các số liệu còn thiếu.");
         }
 
         LblKetQua.Text = canhBao.Count == 0
-            ? "Đã điền từ hóa đơn, vui lòng kiểm tra lại rồi bấm gửi"
+            ? "Kiểm tra số liệu trên hóa đơn trước khi gửi."
             : string.Join("\n", canhBao);
     }
 
@@ -336,7 +348,7 @@ public partial class ChiPhiPage : ContentPage
             || soTien != decimal.Truncate(soTien) || giaDau != decimal.Truncate(giaDau)
             || soLit >= 100_000_000m || soLit != decimal.Round(soLit, 2))
         {
-            LblKetQua.Text = "Hãy nhập số tiền và giá dầu bằng số nguyên dương. Số lít phải lớn hơn 0 và có tối đa hai chữ số thập phân.";
+            LblKetQua.Text = "Số tiền và đơn giá phải là số nguyên dương. Số lít phải lớn hơn 0 và có tối đa hai chữ số thập phân.";
             await VungNhapChiPhi.ScrollToAsync(LblKetQua, ScrollToPosition.MakeVisible, true);
             return;
         }
@@ -373,14 +385,14 @@ public partial class ChiPhiPage : ContentPage
 
             if (phanHoi.IsSuccessStatusCode)
             {
-                LblKetQua.Text = "Đã gửi chi phí. Đang chờ kế toán giải chi.";
+                LblKetQua.Text = "Đã gửi. Chờ giải chi.";
                 XoaSoLieuHoaDon();
                 EdGhiChu.Text = string.Empty;
                 await TaiDanhSachAsync();
             }
             else
             {
-                LblKetQua.Text = "Không gửi được, vui lòng kiểm tra lại thông tin";
+                LblKetQua.Text = "Chưa gửi được. Kiểm tra lại thông tin.";
             }
         }
         catch (Exception)

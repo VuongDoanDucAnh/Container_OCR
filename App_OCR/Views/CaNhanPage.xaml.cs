@@ -13,6 +13,7 @@ public partial class CaNhanPage : ContentPage
     public CaNhanPage()
     {
         InitializeComponent();
+        VienONhap.AnGachChan(EntryHoTen, EntrySoDienThoai, EntryMatKhauCu, EntryMatKhauMoi);
     }
 
     protected override async void OnAppearing()
@@ -62,7 +63,7 @@ public partial class CaNhanPage : ContentPage
             else
             {
                 LblKetQuaThongTin.TextColor = Colors.Red;
-                LblKetQuaThongTin.Text = $"Không tải được thông tin: {phanHoi.StatusCode}";
+                LblKetQuaThongTin.Text = "Không tải được thông tin. Thử lại sau.";
             }
         }
         catch (Exception)
@@ -70,7 +71,7 @@ public partial class CaNhanPage : ContentPage
             if (phien is null || shell.LaPhienHienTai(phien))
             {
                 LblKetQuaThongTin.TextColor = Colors.Red;
-                LblKetQuaThongTin.Text = "Chưa tải được thông tin. Vui lòng kiểm tra kết nối rồi thử lại.";
+                LblKetQuaThongTin.Text = "Chưa tải được thông tin. Kiểm tra kết nối rồi thử lại.";
             }
         }
         finally
@@ -88,7 +89,7 @@ public partial class CaNhanPage : ContentPage
         if (string.IsNullOrWhiteSpace(EntryHoTen.Text))
         {
             LblKetQuaThongTin.TextColor = Colors.Red;
-            LblKetQuaThongTin.Text = "Họ tên không được để trống";
+            LblKetQuaThongTin.Text = "Nhập họ tên.";
             return;
         }
 
@@ -116,12 +117,12 @@ public partial class CaNhanPage : ContentPage
             if (phanHoi.IsSuccessStatusCode)
             {
                 LblKetQuaThongTin.TextColor = Colors.Green;
-                LblKetQuaThongTin.Text = "Cập nhật thành công";
+                LblKetQuaThongTin.Text = "Đã cập nhật.";
             }
             else
             {
                 LblKetQuaThongTin.TextColor = Colors.Red;
-                LblKetQuaThongTin.Text = $"Cập nhật thất bại: {phanHoi.StatusCode}";
+                LblKetQuaThongTin.Text = "Chưa lưu được thông tin. Thử lại sau.";
             }
         }
         catch (Exception)
@@ -129,7 +130,7 @@ public partial class CaNhanPage : ContentPage
             if (shell.LaPhienHienTai(phien))
             {
                 LblKetQuaThongTin.TextColor = Colors.Red;
-                LblKetQuaThongTin.Text = "Chưa thực hiện được. Vui lòng kiểm tra kết nối rồi thử lại.";
+                LblKetQuaThongTin.Text = "Kiểm tra kết nối rồi thử lại.";
             }
         }
         finally
@@ -143,7 +144,7 @@ public partial class CaNhanPage : ContentPage
         if (string.IsNullOrWhiteSpace(EntryMatKhauCu.Text) || string.IsNullOrWhiteSpace(EntryMatKhauMoi.Text))
         {
             LblKetQuaMatKhau.TextColor = Colors.Red;
-            LblKetQuaMatKhau.Text = "Vui lòng nhập đầy đủ mật khẩu cũ và mới";
+            LblKetQuaMatKhau.Text = "Nhập mật khẩu cũ và mới.";
             return;
         }
 
@@ -171,7 +172,7 @@ public partial class CaNhanPage : ContentPage
             if (phanHoi.IsSuccessStatusCode)
             {
                 LblKetQuaMatKhau.TextColor = Colors.Green;
-                LblKetQuaMatKhau.Text = "Đổi mật khẩu thành công";
+                LblKetQuaMatKhau.Text = "Đã đổi mật khẩu.";
                 EntryMatKhauCu.Text = "";
                 EntryMatKhauMoi.Text = "";
             }
@@ -181,7 +182,7 @@ public partial class CaNhanPage : ContentPage
                 if (!shell.LaPhienHienTai(phien)) return;
 
                 LblKetQuaMatKhau.TextColor = Colors.Red;
-                LblKetQuaMatKhau.Text = loiJson?.Loi ?? $"Đổi mật khẩu thất bại: {phanHoi.StatusCode}";
+                LblKetQuaMatKhau.Text = loiJson?.Loi ?? "Chưa đổi được mật khẩu. Thử lại sau.";
             }
         }
         catch (Exception)
@@ -189,7 +190,7 @@ public partial class CaNhanPage : ContentPage
             if (shell.LaPhienHienTai(phien))
             {
                 LblKetQuaMatKhau.TextColor = Colors.Red;
-                LblKetQuaMatKhau.Text = "Chưa thực hiện được. Vui lòng kiểm tra kết nối rồi thử lại.";
+                LblKetQuaMatKhau.Text = "Kiểm tra kết nối rồi thử lại.";
             }
         }
         finally
@@ -211,7 +212,7 @@ public partial class CaNhanPage : ContentPage
                 return;
             }
 
-            bool xacNhan = await DisplayAlertAsync("Đăng xuất", "Bạn có chắc muốn đăng xuất không?", "Có", "Không");
+            bool xacNhan = await DisplayAlertAsync("Đăng xuất", "Bạn có chắc muốn đăng xuất không?", "Đăng xuất", "Hủy");
             if (!xacNhan || !shell.LaPhienHienTai(phien)) return;
 
             XoaThongTin();
@@ -219,7 +220,7 @@ public partial class CaNhanPage : ContentPage
         }
         catch (Exception)
         {
-            await DisplayAlertAsync("Chưa hoàn tất đăng xuất", "Vui lòng thử lại hoặc mở lại ứng dụng.", "OK");
+            await DisplayAlertAsync("Chưa hoàn tất đăng xuất", "Thử lại hoặc mở lại ứng dụng.", "OK");
         }
     }
 

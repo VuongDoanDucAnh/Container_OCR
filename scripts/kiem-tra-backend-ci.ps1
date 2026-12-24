@@ -57,7 +57,7 @@ function KiemTraHttp {
         $trangThai = $null
         while ($dongHo.Elapsed.TotalSeconds -lt 40 -and -not $tienTrinh.HasExited) {
             try {
-                $phanHoi = $http.GetAsync("$diaChi/health/live").GetAwaiter().GetResult()
+                $phanHoi = $http.GetAsync("$diaChi/trang-thai/hoat-dong").GetAwaiter().GetResult()
                 try { $trangThai = [int] $phanHoi.StatusCode }
                 finally { $phanHoi.Dispose() }
                 break
@@ -68,9 +68,9 @@ function KiemTraHttp {
         }
         if ($trangThai -ne 200) {
             $maThoat = if ($tienTrinh.HasExited) { $tienTrinh.ExitCode } else { 'đang chạy' }
-            throw "Health check CI không trả HTTP 200. HTTP=$trangThai Process=$maThoat"
+            throw "Kiểm tra trạng thái CI không trả HTTP 200. HTTP=$trangThai Process=$maThoat"
         }
-        Write-Host 'PASS GET /health/live -> 200'
+        Write-Host 'PASS GET /trang-thai/hoat-dong -> 200'
 
         $phanHoi = $http.GetAsync("$diaChi/api/auth/me").GetAwaiter().GetResult()
         try {
