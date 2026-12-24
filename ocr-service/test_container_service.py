@@ -1,5 +1,6 @@
 import unittest
 from io import BytesIO
+from threading import Event
 from time import perf_counter
 from unittest.mock import patch
 from uuid import UUID
@@ -58,8 +59,8 @@ class KiemThuContainer(unittest.TestCase):
         self.assertEqual(noi_dung["ma_loi"], ma_loi)
         self.assertTrue(noi_dung["loi"])
 
-    def test_suc_khoe(self):
-        noi_dung = self.kiem_tra_khung(self.http.get("/suc-khoe"), 200)
+    def test_trang_thai(self):
+        noi_dung = self.kiem_tra_khung(self.http.get("/trang-thai"), 200)
         self.assertEqual(noi_dung["trang_thai"], "OK")
         self.assertIs(noi_dung["san_sang_mo_phong"], True)
         self.assertIs(noi_dung["san_sang_model"], False)
@@ -148,6 +149,41 @@ class KiemThuContainer(unittest.TestCase):
 
     def test_kich_ban_khong_hop_le(self):
         self.kiem_tra_loi(self.gui_anh(kich_ban="SAI"), 422, "KICH_BAN_KHONG_HOP_LE")
+
+    def test_qua_han_khong_chay_chong_va_tu_phuc_hoi(self):
+        tha = Event()
+        xong = Event()
+
+        def cham(*args):
+            tha.wait(6)
+            xong.set()
+            return []
+
+        import cv2
+        with TestClient(app) as http, patch("container_service.MO_PHONG", False), patch.object(
+            app.state, "mo_hinh", object(), create=True
+        ), patch("container_service.suy_luan", side_effect=cham) as doc, patch(
+            "container_service.lay_khung_ky_tu", return_value=[]
+        ):
+            def gui(ms):
+                return http.post("/doc-container", files={"anh": ("a.png", self.anh_png, "image/png")},
+                                 headers={"X-AoDA-Ocr-Budget-Ms": str(ms)})
+
+            try:
+                phan_hoi = gui(1500)
+                self.kiem_tra_loi(phan_hoi, 503, "HET_NGAN_SACH")
+                self.assertFalse(xong.is_set())
+                self.kiem_tra_loi(gui(3000), 503, "DICH_VU_DANG_BAN")
+                self.assertEqual(doc.call_count, 1)
+            finally:
+                tha.set()
+            self.assertTrue(xong.wait(3))
+            for _ in range(50):
+                if getattr(app.state, "luot_container", None) is None:
+                    break
+                Event().wait(0.02)
+            self.assertEqual(doc.call_count, 1)
+            self.assertEqual(gui(4000).status_code, 200)
 
     def test_dich_vu_chua_san_sang(self):
         phan_hoi = self.gui_anh(kich_ban="DICH_VU_CHUA_SAN_SANG")

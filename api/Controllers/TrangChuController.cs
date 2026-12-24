@@ -159,9 +159,10 @@ public class TrangChuController : ControllerBase
         var kieuAnh = AnhAnToan.XacDinhKieu(anhBytes);
         if (kieuAnh is null)
             return LoiOdoTrucTiep("ANH_KHONG_HOP_LE", "Ảnh đồng hồ phải là JPEG hoặc PNG hợp lệ", 400);
-        if (_ocrShadow.LayCheDoOdo() == OcrShadowService.CheDoOdo.OcrFirst)
+        var cheDo = _ocrShadow.LayCheDoOdo();
+        if (cheDo is OcrShadowService.CheDoOdo.OcrFirst or OcrShadowService.CheDoOdo.OcrOnly)
         {
-            return await DocOdoTruocAsync(anhBytes, kieuAnh, dongHo, nguCanh);
+            return await DocOdoTruocAsync(anhBytes, kieuAnh, dongHo, nguCanh, cheDo == OcrShadowService.CheDoOdo.OcrOnly);
         }
 
         var nganSachGemini = NganSachOdo - dongHo.Elapsed - DuPhongLuuAnhOdo;
@@ -245,7 +246,7 @@ public class TrangChuController : ControllerBase
         });
     }
 
-    private async Task<IActionResult> DocOdoTruocAsync(byte[] anh, string kieuNoiDung, Stopwatch dongHo, NguCanhOdo nguCanh)
+    private async Task<IActionResult> DocOdoTruocAsync(byte[] anh, string kieuNoiDung, Stopwatch dongHo, NguCanhOdo nguCanh, bool chiOcr)
     {
         using var huy = CancellationTokenSource.CreateLinkedTokenSource(HttpContext.RequestAborted);
         var conLai = NganSachOdo - dongHo.Elapsed;
@@ -273,17 +274,20 @@ public class TrangChuController : ControllerBase
                 ketQua = await _ocrShadow.DocOdoTruocAsync(anh, kieuNoiDung, nganSachPaddle, batDauPaddle, huyPaddle.Token);
                 huyPaddle.Token.ThrowIfCancellationRequested();
             }
-            catch (OperationCanceledException) when (huyPaddle.IsCancellationRequested)
+            catch (OperationCanceledException) when (huyPaddle.IsCancellationRequested || (chiOcr && !HttpContext.RequestAborted.IsCancellationRequested))
             {
                 ketQua = new("TIMEOUT", LoiKyThuat: true);
             }
         }
 
-        _logger.LogInformation("OCR First ODO Paddle={TrangThai} LyDo={MaLyDo} LoaiChiSo={LoaiChiSo} SoLuot={SoLuot} DoTreMs={DoTreMs}",
-            ketQua.TrangThai, ketQua.MaLyDo, ketQua.LoaiChiSo, ketQua.SoLuot, dongHo.ElapsedMilliseconds);
+        _logger.LogInformation("{CheDo} ODO Paddle={TrangThai} LyDo={MaLyDo} LoaiChiSo={LoaiChiSo} SoLuot={SoLuot} DoTreMs={DoTreMs}",
+            chiOcr ? "OcrOnly" : "OcrFirst", ketQua.TrangThai, ketQua.MaLyDo, ketQua.LoaiChiSo, ketQua.SoLuot, dongHo.ElapsedMilliseconds);
 
         if (ketQua.LoiKyThuat)
         {
+            if (chiOcr)
+                return LoiOdoTrucTiep("LOI_DICH_VU_AI", "Chưa đọc được ODO. Giữ ảnh để thử lại hoặc chụp lại.", 503);
+
             return await DocOdoDuPhongAsync(anh, kieuNoiDung, dongHo, nguCanh, huy.Token);
         }
         if (ketQua.TrangThai == "ANH_BI_TU_CHOI")
@@ -332,7 +336,7 @@ public class TrangChuController : ControllerBase
                 if (ketQua.LaDongHoOdo && ketQua.DonVi == "km" && ketQua.Odo is int chiSo && OdoHopLe(chiSo))
                 {
                     odo = chiSo;
-                    canhBao = "Gemini gợi ý ODO tổng. Hãy đối chiếu số km trên đồng hồ trước khi xác nhận.";
+                    canhBao = "Đối chiếu ODO tổng trên đồng hồ trước khi xác nhận.";
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException || huyGemini.IsCancellationRequested)

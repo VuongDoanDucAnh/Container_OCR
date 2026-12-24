@@ -19,9 +19,25 @@
             <Label Text="Thông tin cá nhân" Style="{StaticResource Title}" SemanticProperties.HeadingLevel="Level2" />
             <VerticalStackLayout Spacing="4">
                 <Label Text="Họ tên" Style="{StaticResource FieldLabel}" />
-                <Entry x:Name="EntryHoTen" ReturnType="Next" />
+                <Border Stroke="#7D858E" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="White" Padding="8,0" MinimumHeightRequest="48">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EntryHoTen}, Path=IsFocused, x:DataType=Entry}" Value="True">
+                            <Setter Property="Stroke" Value="#1D4E89" />
+                            <Setter Property="StrokeThickness" Value="2" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Entry BackgroundColor="White" TextColor="#1B1F23" PlaceholderColor="#5B6168" x:Name="EntryHoTen" ReturnType="Next" />
+                </Border>
                 <Label Text="Số điện thoại" Style="{StaticResource FieldLabel}" Margin="0,4,0,0" />
-                <Entry x:Name="EntrySoDienThoai" Keyboard="Telephone" ReturnType="Done" />
+                <Border Stroke="#7D858E" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="White" Padding="8,0" MinimumHeightRequest="48">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EntrySoDienThoai}, Path=IsFocused, x:DataType=Entry}" Value="True">
+                            <Setter Property="Stroke" Value="#1D4E89" />
+                            <Setter Property="StrokeThickness" Value="2" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Entry BackgroundColor="White" TextColor="#1B1F23" PlaceholderColor="#5B6168" x:Name="EntrySoDienThoai" Keyboard="Telephone" ReturnType="Done" />
+                </Border>
             </VerticalStackLayout>
             <Button x:Name="BtnLuuThongTin" Text="Lưu thông tin" Clicked="BtnLuuThongTin_Clicked" />
             <Label x:Name="LblKetQuaThongTin" Text="">
@@ -31,9 +47,25 @@
             <Label Text="Đổi mật khẩu" Style="{StaticResource Title}" SemanticProperties.HeadingLevel="Level2" />
             <VerticalStackLayout Spacing="4">
                 <Label Text="Mật khẩu hiện tại" Style="{StaticResource FieldLabel}" />
-                <Entry x:Name="EntryMatKhauCu" IsPassword="True" ReturnType="Next" />
+                <Border Stroke="#7D858E" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="White" Padding="8,0" MinimumHeightRequest="48">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EntryMatKhauCu}, Path=IsFocused, x:DataType=Entry}" Value="True">
+                            <Setter Property="Stroke" Value="#1D4E89" />
+                            <Setter Property="StrokeThickness" Value="2" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Entry BackgroundColor="White" TextColor="#1B1F23" PlaceholderColor="#5B6168" x:Name="EntryMatKhauCu" IsPassword="True" ReturnType="Next" />
+                </Border>
                 <Label Text="Mật khẩu mới" Style="{StaticResource FieldLabel}" Margin="0,4,0,0" />
-                <Entry x:Name="EntryMatKhauMoi" IsPassword="True" ReturnType="Done" />
+                <Border Stroke="#7D858E" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="White" Padding="8,0" MinimumHeightRequest="48">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EntryMatKhauMoi}, Path=IsFocused, x:DataType=Entry}" Value="True">
+                            <Setter Property="Stroke" Value="#1D4E89" />
+                            <Setter Property="StrokeThickness" Value="2" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Entry BackgroundColor="White" TextColor="#1B1F23" PlaceholderColor="#5B6168" x:Name="EntryMatKhauMoi" IsPassword="True" ReturnType="Done" />
+                </Border>
             </VerticalStackLayout>
             <Button x:Name="BtnDoiMatKhau" Text="Đổi mật khẩu" Style="{StaticResource SecondaryAction}" Clicked="BtnDoiMatKhau_Clicked" />
             <Label x:Name="LblKetQuaMatKhau" Text="">

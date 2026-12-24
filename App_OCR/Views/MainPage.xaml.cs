@@ -15,6 +15,7 @@ public partial class MainPage : ContentPage
     public MainPage()
     {
         InitializeComponent();
+        VienONhap.AnGachChan(EntryUsername, EntryPassword);
         _httpClient = new HttpClient();
     }
 
@@ -57,7 +58,7 @@ public partial class MainPage : ContentPage
                 else
                 {
 
-                    LblResult.Text = "Chưa thể mở phiên đăng nhập. Vui lòng thử lại.";
+                    LblResult.Text = "Chưa đăng nhập được. Thử lại sau.";
                 }
             }
             else
@@ -66,20 +67,20 @@ public partial class MainPage : ContentPage
                 LblResult.Text = response.StatusCode switch
                 {
                     HttpStatusCode.Unauthorized => "Tên đăng nhập hoặc mật khẩu chưa đúng.",
-                    HttpStatusCode.BadRequest => "Vui lòng kiểm tra tên đăng nhập và mật khẩu.",
-                    HttpStatusCode.TooManyRequests => "Bạn đã thử nhiều lần. Vui lòng chờ rồi đăng nhập lại.",
-                    _ => "Chưa thể đăng nhập lúc này. Vui lòng thử lại sau."
+                    HttpStatusCode.BadRequest => "Kiểm tra tên đăng nhập và mật khẩu.",
+                    HttpStatusCode.TooManyRequests => "Bạn đã thử nhiều lần. Chờ một lát rồi đăng nhập lại.",
+                    _ => "Chưa đăng nhập được. Thử lại sau."
                 };
             }
         }
         catch (HttpRequestException)
         {
 
-            LblResult.Text = "Chưa kết nối được máy chủ AoDA. Hãy kiểm tra kết nối rồi thử lại.";
+            LblResult.Text = "Kiểm tra kết nối rồi thử lại.";
         }
         catch (Exception)
         {
-            LblResult.Text = "Chưa thể hoàn tất đăng nhập. Vui lòng thử lại.";
+            LblResult.Text = "Chưa đăng nhập được. Thử lại sau.";
         }
         finally
         {
@@ -117,7 +118,7 @@ public partial class MainPage : ContentPage
 
             if (!ketQuaGoogle.Properties.TryGetValue("code", out var code) || string.IsNullOrWhiteSpace(code))
             {
-                LblResult.Text = "Không nhận được mã đăng nhập từ Google";
+                LblResult.Text = "Chưa nhận được mã đăng nhập Google.";
                 return;
             }
 
@@ -127,14 +128,14 @@ public partial class MainPage : ContentPage
 
             if (!phanHoi.IsSuccessStatusCode)
             {
-                LblResult.Text = "Đăng nhập Google thất bại, vui lòng thử lại";
+                LblResult.Text = "Không đăng nhập được bằng Google. Thử lại sau.";
                 return;
             }
 
             var ketQua = await phanHoi.Content.ReadFromJsonAsync<LoginResponse>();
             if (ketQua?.Token is null)
             {
-                LblResult.Text = "Chưa thể mở phiên đăng nhập. Vui lòng thử lại.";
+                LblResult.Text = "Chưa đăng nhập được. Thử lại sau.";
                 return;
             }
 
@@ -144,15 +145,15 @@ public partial class MainPage : ContentPage
         }
         catch (TaskCanceledException)
         {
-            LblResult.Text = "Bạn đã hủy đăng nhập Google";
+            LblResult.Text = "Đã hủy đăng nhập Google.";
         }
         catch (HttpRequestException)
         {
-            LblResult.Text = "Chưa kết nối được máy chủ AoDA. Hãy kiểm tra kết nối rồi thử lại.";
+            LblResult.Text = "Kiểm tra kết nối rồi thử lại.";
         }
         catch (Exception)
         {
-            LblResult.Text = "Chưa thể hoàn tất đăng nhập. Vui lòng thử lại.";
+            LblResult.Text = "Chưa đăng nhập được. Thử lại sau.";
         }
         finally
         {
@@ -168,7 +169,7 @@ public partial class MainPage : ContentPage
         "EMAIL_CHUA_DANG_KY" => "Email Google này chưa được quản lý gán cho tài xế nào",
         "EMAIL_CHUA_XAC_MINH" => "Email Google này chưa được xác minh",
         "GOOGLE_CHUA_CAU_HINH" => "Máy chủ chưa cấu hình đăng nhập Google",
-        _ => "Đăng nhập Google thất bại, vui lòng thử lại"
+        _ => "Không đăng nhập được bằng Google. Thử lại sau."
     };
 
     private async void LblDangKy_Tapped(object sender, EventArgs e)

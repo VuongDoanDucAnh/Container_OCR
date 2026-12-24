@@ -18,6 +18,20 @@ using DoAnOlympics.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var kiemTraOcrOnly = builder.Environment.IsEnvironment("QA") || builder.Environment.IsEnvironment("DemoOcrOnly");
+if (kiemTraOcrOnly)
+{
+    string[] cacKhoa = ["OcrContainer:CheDo", "OcrOdo:CheDo", "OcrNhienLieu:CheDo"];
+    var cheDo = cacKhoa.ToDictionary(khoa => khoa, khoa => builder.Configuration[khoa]?.Trim());
+    var khoaSai = cheDo.Where(muc => !string.Equals(muc.Value, "OcrOnly", StringComparison.OrdinalIgnoreCase))
+        .Select(muc => muc.Key).ToArray();
+    if (khoaSai.Length > 0)
+    {
+        throw new InvalidOperationException($"Không thể khởi động demo OcrOnly. Cần đặt {string.Join(", ", khoaSai)} thành OcrOnly.");
+    }
+    builder.Configuration.AddInMemoryCollection(cheDo);
+}
+
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
@@ -175,6 +189,18 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
+if (kiemTraOcrOnly)
+{
+    var ocr = app.Services.GetRequiredService<OcrShadowService>();
+    if (ocr.LayCheDoContainer() != OcrShadowService.CheDoContainer.OcrOnly
+        || ocr.LayCheDoOdo() != OcrShadowService.CheDoOdo.OcrOnly
+        || ocr.LayCheDoNhienLieu() != OcrShadowService.CheDoNhienLieu.OcrOnly)
+    {
+        throw new InvalidOperationException("Dịch vụ chưa sử dụng OcrOnly cho đủ ba nghiệp vụ.");
+    }
+    app.Logger.LogInformation("Đã xác minh OcrOnly cho Container, ODO và nhiên liệu.");
+}
+
 if (app.Environment.IsDevelopment())
 {
     using var scope = app.Services.CreateScope();
@@ -220,8 +246,8 @@ app.MapControllers().Add(endpoint =>
     }
 });
 
-app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
-app.MapHealthChecks("/health/ready", new HealthCheckOptions
+app.MapHealthChecks("/trang-thai/hoat-dong", new HealthCheckOptions { Predicate = _ => false });
+app.MapHealthChecks("/trang-thai/san-sang", new HealthCheckOptions
 {
     Predicate = check => check.Tags.Contains("san-sang")
 });

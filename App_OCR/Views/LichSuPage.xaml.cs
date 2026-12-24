@@ -66,7 +66,7 @@ public partial class LichSuPage : ContentPage
             else
             {
                 LblTrangThai.Text = phanHoi.StatusCode == System.Net.HttpStatusCode.Unauthorized
-                    ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+                    ? "Phiên đã hết hạn. Đăng nhập lại."
                     : "Chưa cập nhật được lịch sử. Kéo xuống để thử lại.";
                 LblTrangThai.IsVisible = true;
             }

@@ -56,7 +56,7 @@ class KetQuaCoBan(BaseModel):
     mo_phong: bool = False
 
 
-class SucKhoe(KetQuaCoBan):
+class TrangThaiDichVu(KetQuaCoBan):
     trang_thai: str
     san_sang_model: bool
 
@@ -148,7 +148,7 @@ def nap_paddle_ocr(model_det, duong_dan_det, duong_dan_rec, so_luong_cpu):
         use_doc_orientation_classify=False,
         use_doc_unwarping=False,
         use_textline_orientation=False,
-        enable_mkldnn=False,
+        enable_mkldnn=os.getenv("OCR_PADDLE_MKLDNN") == "1",
     )
     doc_anh_ocr(ocr, np.zeros((320, 480, 3), dtype=np.uint8))
     return ocr
@@ -228,12 +228,12 @@ def doc_anh_tu_tep(tep: UploadFile):
         raise loi_http(400, "ANH_KHONG_HOP_LE", "Không giải mã được ảnh") from None
 
 
-@app.get("/suc-khoe")
-def suc_khoe(yeu_cau: Request, phan_hoi: Response, loai: Literal["odo", "xang"] = "odo") -> SucKhoe:
+@app.get("/trang-thai")
+def trang_thai(yeu_cau: Request, phan_hoi: Response, loai: Literal["odo", "xang"] = "odo") -> TrangThaiDichVu:
     san_sang = getattr(yeu_cau.app.state, f"ocr_{loai}", None) is not None
     if not san_sang:
         phan_hoi.status_code = 503
-    return SucKhoe(
+    return TrangThaiDichVu(
         ma_truy_vet=uuid4(), trang_thai="OK" if san_sang else "CHUA_SAN_SANG", san_sang_model=san_sang,
     )
 
@@ -289,6 +289,34 @@ def dien_tich_paddle(anh):
     return cao * rong * he_so ** 2
 
 
+def doc_luot_odo(ocr, anh):
+    cac_hop = chuan_hoa_hop_odo(doc_anh_ocr(ocr, anh))
+    nhan, ung_vien = trich_xuat_odo_v2(cac_hop)
+    if nhan != {ODO_TONG} or not ung_vien:
+        return (nhan, ung_vien), False
+    for hop in cac_hop:
+        chuoi = hop["text"].strip().upper()
+        mau = MAU_SO.fullmatch(chuoi) or MAU_SO_CO_NHAN.fullmatch(chuoi)
+        if not mau:
+            continue
+        gia_tri = Decimal(mau["chi_so"].replace(" ", "").replace(",", "."))
+        if not any(m.loai_chi_so == ODO_TONG and Decimal(m.chi_so) == gia_tri for m in ung_vien):
+            continue
+        xs, ys = zip(*hop["box"])
+        cao = max(ys) - min(ys)
+        if cao < 8 or max(xs) - min(xs) < cao:
+            continue
+        vung = anh[max(0, int(min(ys) - cao * 0.2)):int(max(ys) + cao * 0.2),
+                   max(0, int(min(xs))):int(max(xs))]
+        if not vung.size:
+            continue
+        cot_loa = np.mean(np.min(vung, axis=2) >= 235, axis=0) >= 0.90
+        rong = max(3, round(cao * 0.1))
+        if len(cot_loa) >= rong and np.any(np.convolve(cot_loa, np.ones(rong), "valid") == rong):
+            return (nhan, []), True
+    return (nhan, ung_vien), False
+
+
 def nhan_dien_odo(anh, ocr, han_gio, ngat_ket_noi):
     def con_thoi_gian(uoc_luong=0):
         return not ngat_ket_noi.is_set() and (han_gio is None or perf_counter() + uoc_luong < han_gio)
@@ -312,9 +340,11 @@ def nhan_dien_odo(anh, ocr, han_gio, ngat_ket_noi):
         if not con_thoi_gian(UOC_LUONG_LUOT_ODO_GIAY):
             return [], True
         bat_dau_luot = perf_counter()
-        luot_dau = trich_xuat_odo_v2(chuan_hoa_hop_odo(doc_anh_ocr(ocr, anh_ocr)))
+        luot_dau, bi_loa = doc_luot_odo(ocr, anh_ocr)
         thoi_gian_luot = perf_counter() - bat_dau_luot
         cac_luot = [luot_dau]
+        if bi_loa:
+            return cac_luot, not con_thoi_gian()
         ung_vien_co_nhan = [muc for muc in luot_dau[1] if muc.loai_chi_so != KHONG_RO]
         can_doc_them = len(ung_vien_co_nhan) != 1 or any(
             muc.do_tin_cay < 0.75 or muc.don_vi is None for muc in ung_vien_co_nhan
@@ -332,7 +362,10 @@ def nhan_dien_odo(anh, ocr, han_gio, ngat_ket_noi):
                            max(2.0, dien_tich_paddle(anh_bo_sung) / dien_tich_paddle(anh_ocr)))
             if not con_thoi_gian(uoc_luong):
                 return cac_luot, True
-            cac_luot.append(trich_xuat_odo_v2(chuan_hoa_hop_odo(doc_anh_ocr(ocr, anh_bo_sung))))
+            luot_sau, bi_loa = doc_luot_odo(ocr, anh_bo_sung)
+            if bi_loa:
+                return [luot_sau], not con_thoi_gian()
+            cac_luot.append(luot_sau)
         return cac_luot, not con_thoi_gian()
     except Exception:
         LOGGER.exception("OCR ODO thất bại")

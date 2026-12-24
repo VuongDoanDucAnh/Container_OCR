@@ -32,6 +32,7 @@ public partial class ThongBaoPage : ContentPage
     public ThongBaoPage()
     {
         InitializeComponent();
+        VienONhap.AnGachChan(PkLoaiSuCo, EdNoiDung);
         CvTin.ItemsSource = _danhSachTin;
         PkLoaiSuCo.ItemsSource = _dsLoaiSuCo.Select(x => x.Hien).ToList();
         PkLoaiSuCo.SelectedIndex = 0;
@@ -114,14 +115,14 @@ public partial class ThongBaoPage : ContentPage
 
     private async void BtnDinhKemAnh_Clicked(object sender, EventArgs e)
     {
-        string lua = await DisplayActionSheetAsync("Đính kèm ảnh bằng chứng", "Huỷ", null, "Chụp ảnh", "Chọn từ thư viện");
+        string lua = await DisplayActionSheetAsync("Đính kèm ảnh", "Huỷ", null, "Chụp ảnh", "Chọn ảnh");
 
         FileResult? ketQua = lua switch
         {
             "Chụp ảnh" => MediaPicker.Default.IsCaptureSupported
                 ? await MediaPicker.Default.CapturePhotoAsync()
                 : null,
-            "Chọn từ thư viện" => await MediaPicker.Default.PickPhotoAsync(),
+            "Chọn ảnh" => await MediaPicker.Default.PickPhotoAsync(),
             _ => null
         };
 
@@ -150,7 +151,7 @@ public partial class ThongBaoPage : ContentPage
         string noiDung = EdNoiDung.Text?.Trim() ?? string.Empty;
         if (noiDung.Length == 0 && _anhDinhKem is null)
         {
-            await DisplayAlertAsync("Chưa có nội dung", "Vui lòng nhập nội dung hoặc đính kèm ảnh.", "OK");
+            await DisplayAlertAsync("Chưa có nội dung", "Nhập tin nhắn hoặc đính kèm ảnh.", "OK");
             return;
         }
 
@@ -219,7 +220,7 @@ public partial class ThongBaoPage : ContentPage
             else
             {
                 var loi = await phanHoi.Content.ReadFromJsonAsync<ThongBaoLoiResponse>();
-                await DisplayAlertAsync("Không gửi được", loi?.HuongGiaiQuyet ?? loi?.Loi ?? "Vui lòng thử lại.", "OK");
+                await DisplayAlertAsync("Không gửi được", loi?.HuongGiaiQuyet ?? loi?.Loi ?? "Thử lại sau.", "OK");
             }
         }
         catch (Exception)

@@ -145,9 +145,10 @@ public class ChiPhiController : ControllerBase
 
         using var huy = CancellationTokenSource.CreateLinkedTokenSource(HttpContext.RequestAborted);
         huy.CancelAfter(nganSach);
-        if (_ocrShadow.LayCheDoNhienLieu() == OcrShadowService.CheDoNhienLieu.OcrFirst)
+        var cheDo = _ocrShadow.LayCheDoNhienLieu();
+        if (cheDo is OcrShadowService.CheDoNhienLieu.OcrFirst or OcrShadowService.CheDoNhienLieu.OcrOnly)
         {
-            return await DocNhienLieuTruocAsync(anhBytes, kieuAnh, dongHo, nganSach, huy.Token);
+            return await DocNhienLieuTruocAsync(anhBytes, kieuAnh, dongHo, nganSach, cheDo == OcrShadowService.CheDoNhienLieu.OcrOnly, huy.Token);
         }
 
         var luotShadow = _ocrShadow.ThuXepHangNhienLieu(anhBytes, kieuAnh);
@@ -165,7 +166,7 @@ public class ChiPhiController : ControllerBase
             {
                 return new EmptyResult();
             }
-            return NhapTay("QUA_HAN_OCR", "Gemini đã hết thời gian đọc ảnh nhiên liệu.", 503);
+            return NhapTay("QUA_HAN_OCR", "Đọc ảnh quá lâu.", 503);
         }
         catch (Exception ex)
         {
@@ -226,7 +227,7 @@ public class ChiPhiController : ControllerBase
     }
 
     private async Task<IActionResult> DocNhienLieuTruocAsync(byte[] anh, string kieuNoiDung, Stopwatch dongHo,
-        TimeSpan nganSach, CancellationToken huy)
+        TimeSpan nganSach, bool chiOcr, CancellationToken huy)
     {
         using var huyPaddle = CancellationTokenSource.CreateLinkedTokenSource(huy);
         var gioiHanPaddle = _ocrShadow.LayTimeoutNhienLieuTrucTiep();
@@ -243,16 +244,19 @@ public class ChiPhiController : ControllerBase
             ketQua = await _ocrShadow.DocNhienLieuTruocAsync(anh, kieuNoiDung, nganSach, batDauPaddle, huyPaddle.Token);
             huyPaddle.Token.ThrowIfCancellationRequested();
         }
-        catch (OperationCanceledException) when (huyPaddle.IsCancellationRequested)
+        catch (OperationCanceledException) when (huyPaddle.IsCancellationRequested || (chiOcr && !HttpContext.RequestAborted.IsCancellationRequested))
         {
             ketQua = new("TIMEOUT", LoiKyThuat: true);
         }
         _logger.LogInformation(
-            "OCR First nhiên liệu Paddle={TrangThai} MaTruyVet={MaTruyVet} DoTreMs={DoTreMs}",
-            ketQua.TrangThai, HttpContext.TraceIdentifier, dongHo.ElapsedMilliseconds);
+            "{CheDo} nhiên liệu Paddle={TrangThai} MaTruyVet={MaTruyVet} DoTreMs={DoTreMs}",
+            chiOcr ? "OcrOnly" : "OcrFirst", ketQua.TrangThai, HttpContext.TraceIdentifier, dongHo.ElapsedMilliseconds);
 
         if (ketQua.LoiKyThuat)
         {
+            if (chiOcr)
+                return NhapTay("LOI_DICH_VU_AI", "Chưa đọc được ảnh nhiên liệu.", 503);
+
             return await DocNhienLieuDuPhongAsync(anh, kieuNoiDung, dongHo, huy);
         }
         if (ketQua.TrangThai == "ANH_BI_TU_CHOI")
@@ -289,7 +293,7 @@ public class ChiPhiController : ControllerBase
         if (huy.IsCancellationRequested || NganSachNhanDien - dongHo.Elapsed < NganSachGeminiToiThieu
             || !KhoaGeminiDuPhong.Wait(0))
         {
-            return NhapTay("LOI_DICH_VU_AI", "Chưa đọc được ảnh nhiên liệu trong ngân sách hiện tại.", 503);
+            return NhapTay("LOI_DICH_VU_AI", "Chưa đọc được ảnh nhiên liệu.", 503);
         }
 
         _logger.LogInformation("OCR First nhiên liệu gọi Gemini dự phòng. MaTruyVet={MaTruyVet} DoTreMs={DoTreMs}",
@@ -306,7 +310,7 @@ public class ChiPhiController : ControllerBase
             {
                 return new EmptyResult();
             }
-            return NhapTay("QUA_HAN_OCR", "Gemini dự phòng đã hết thời gian chờ.", 503);
+            return NhapTay("QUA_HAN_OCR", "Đọc ảnh quá lâu.", 503);
         }
         catch (Exception ex)
         {

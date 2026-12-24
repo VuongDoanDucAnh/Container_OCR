@@ -270,7 +270,7 @@ public class DongBoAnh
         if (anhMoi is not null)
             await _khoaDongBo.WaitAsync();
         else if (!await _khoaDongBo.WaitAsync(0))
-            return new KetQuaGui { Loai = LoaiKetQuaGui.ThuLaiSau, ThongBao = "Đang đồng bộ ảnh. Vui lòng chờ." };
+            return new KetQuaGui { Loai = LoaiKetQuaGui.ThuLaiSau, ThongBao = "Đang đồng bộ ảnh..." };
 
         try
         {
@@ -405,8 +405,8 @@ public class DongBoAnh
             using var phanHoi = await _http.SendAsync(yeuCau, HttpCompletionOption.ResponseHeadersRead, huy.Token);
             if (phanHoi.IsSuccessStatusCode) return null;
             if (phanHoi.StatusCode == HttpStatusCode.Unauthorized)
-                return new KetQuaGui { Loai = LoaiKetQuaGui.HetPhien, ThongBao = "Vui lòng đăng nhập lại để gửi ảnh." };
-            return new KetQuaGui { Loai = LoaiKetQuaGui.ThuLaiSau, ThongBao = "Máy chủ chưa sẵn sàng. Vui lòng thử lại sau." };
+                return new KetQuaGui { Loai = LoaiKetQuaGui.HetPhien, ThongBao = "Đăng nhập lại để gửi ảnh." };
+            return new KetQuaGui { Loai = LoaiKetQuaGui.ThuLaiSau, ThongBao = "Chưa gửi được ảnh. Thử lại sau." };
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
         {
@@ -422,7 +422,7 @@ public class DongBoAnh
             return new KetQuaGui
             {
                 Loai = LoaiKetQuaGui.HetPhien,
-                ThongBao = "Chưa đăng nhập hoặc phiên đã hết hạn, vui lòng đăng nhập lại để gửi tiếp"
+                ThongBao = "Chưa đăng nhập hoặc phiên đã hết hạn. Đăng nhập lại để gửi tiếp."
             };
         }
 
@@ -505,7 +505,7 @@ public class DongBoAnh
     {
         if (phanHoi.StatusCode == HttpStatusCode.Unauthorized)
         {
-            const string loiPhien = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại để gửi tiếp";
+            const string loiPhien = "Phiên đã hết hạn. Đăng nhập lại để gửi tiếp.";
             if (!xacNhan) await _hangDoi.CapNhatTrangThaiAsync(muc.Id, TrangThaiAnh.ChoGui, loiPhien);
             return new KetQuaGui { Loai = LoaiKetQuaGui.HetPhien, ThongBao = loiPhien };
         }
@@ -532,7 +532,7 @@ public class DongBoAnh
         }
 
         var maLoi = noiDung?.MaLoi;
-        var thongBao = noiDung?.HuongGiaiQuyet ?? noiDung?.Loi ?? $"Lỗi máy chủ ({(int)phanHoi.StatusCode})";
+        var thongBao = noiDung?.HuongGiaiQuyet ?? noiDung?.Loi ?? "Chưa nhận được kết quả. Kiểm tra kết nối rồi thử lại.";
 
         if (phanHoi.StatusCode == HttpStatusCode.UpgradeRequired)
         {

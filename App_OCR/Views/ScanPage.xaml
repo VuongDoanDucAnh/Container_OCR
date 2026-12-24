@@ -8,15 +8,31 @@
 
             <VerticalStackLayout Spacing="4">
                 <Label Text="Loại hình chuyến" Style="{StaticResource FieldLabel}" />
-                <Picker x:Name="PkLoaiHinh" Title="Chọn loại hình" SemanticProperties.Hint="Loại hình chuyến" />
+                <Border Stroke="#7D858E" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="White" Padding="8,0" MinimumHeightRequest="48">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference PkLoaiHinh}, Path=IsFocused, x:DataType=Picker}" Value="True">
+                            <Setter Property="Stroke" Value="#1D4E89" />
+                            <Setter Property="StrokeThickness" Value="2" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Picker BackgroundColor="White" TextColor="#1B1F23" TitleColor="#5B6168" x:Name="PkLoaiHinh" Title="Chọn loại hình" SemanticProperties.Hint="Loại hình chuyến" />
+                </Border>
                 <Label Text="Bãi, cảng" Style="{StaticResource FieldLabel}" Margin="0,4,0,0" />
-                <Entry x:Name="EdDiaDiem" Placeholder="Nhập địa điểm" SemanticProperties.Hint="Địa điểm bãi hoặc cảng" ReturnType="Done" />
+                <Border Stroke="#7D858E" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="White" Padding="8,0" MinimumHeightRequest="48">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EdDiaDiem}, Path=IsFocused, x:DataType=Entry}" Value="True">
+                            <Setter Property="Stroke" Value="#1D4E89" />
+                            <Setter Property="StrokeThickness" Value="2" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Entry BackgroundColor="White" TextColor="#1B1F23" PlaceholderColor="#5B6168" x:Name="EdDiaDiem" Placeholder="Nhập địa điểm" SemanticProperties.Hint="Địa điểm bãi hoặc cảng" ReturnType="Done" />
+                </Border>
             </VerticalStackLayout>
 
             <VerticalStackLayout Spacing="8">
                 <Grid ColumnDefinitions="*,Auto">
                     <Label Text="Ảnh container" Style="{StaticResource Title}" VerticalOptions="Center" SemanticProperties.HeadingLevel="Level2" />
-                    <Button x:Name="BtnChupLai" Grid.Column="1" Text="Bỏ chọn ảnh" IsVisible="False"
+                    <Button x:Name="BtnChupLai" Grid.Column="1" Text="Bỏ ảnh" IsVisible="False"
                             Style="{StaticResource SecondaryAction}" Clicked="BtnChupLai_Clicked" />
                 </Grid>
                 <Border BackgroundColor="{StaticResource PhotoSurface}" Stroke="{StaticResource FieldOutline}" Padding="0">
@@ -33,7 +49,7 @@
                         </VerticalStackLayout>
                     </Grid>
                 </Border>
-                <Button x:Name="BtnGuiAnh" Text="Gửi ảnh nhận dạng" IsVisible="False" Clicked="BtnGuiAnh_Clicked" />
+                <Button x:Name="BtnGuiAnh" Text="Gửi ảnh" IsVisible="False" Clicked="BtnGuiAnh_Clicked" />
                 <Grid ColumnDefinitions="Auto,*">
                     <ActivityIndicator x:Name="LoadingScan" IsRunning="False" IsVisible="False" Margin="0,0,8,0"
                                        WidthRequest="20" HeightRequest="20" Color="{StaticResource StatusRunText}" />
@@ -50,7 +66,7 @@
                 </Grid>
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                     <Button x:Name="BtnChupAnh" Text="Chụp ảnh" Clicked="BtnChupAnh_Clicked" />
-                    <Button x:Name="BtnChonThuVien" Grid.Column="1" Text="Chọn từ thư viện"
+                    <Button x:Name="BtnChonThuVien" Grid.Column="1" Text="Chọn ảnh"
                             Style="{StaticResource SecondaryAction}" Clicked="BtnChonThuVien_Clicked" />
                 </Grid>
             </VerticalStackLayout>

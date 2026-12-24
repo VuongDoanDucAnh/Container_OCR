@@ -35,6 +35,7 @@ public partial class KyNhanPage : ContentPage
     internal KyNhanPage(int phanCongId, string maDon, string khachHang, AppShell.PhienTaiXe phien)
     {
         InitializeComponent();
+        VienONhap.AnGachChan(TxtNguoiKyTen);
         _phanCongId = phanCongId;
         _phien = phien;
         LblMaDon.Text = $"Đơn hàng: {maDon}";
@@ -81,13 +82,13 @@ public partial class KyNhanPage : ContentPage
 
                 ImgBienBan.Source = ImageSource.FromStream(() => new MemoryStream(_anhBienBanBytes));
                 ImgBienBan.IsVisible = true;
-                BtnChupBienBan.Text = "📷 Chụp lại ảnh biên bản";
+                BtnChupBienBan.Text = "Chụp lại biên bản";
             }
         }
         catch (Exception)
         {
             if (shell.LaPhienHienTai(_phien))
-                await DisplayAlertAsync("Lỗi", "Không thể chụp ảnh biên bản. Vui lòng thử lại.", "OK");
+                await DisplayAlertAsync("Lỗi", "Không chụp được biên bản. Thử lại.", "OK");
         }
     }
 
@@ -109,7 +110,7 @@ public partial class KyNhanPage : ContentPage
             }
             else if (ketQua.ThanhCong)
             {
-                await DisplayAlertAsync("Thành công", "Đã cập nhật hoàn thành chuyến kèm biên bản e-POD!", "OK");
+                await DisplayAlertAsync("Thành công", "Đã hoàn thành chuyến và lưu biên bản giao hàng.", "OK");
                 if (shell.LaPhienHienTai(_phien) && Navigation.NavigationStack.LastOrDefault() == this)
                     await Navigation.PopAsync();
             }
@@ -131,13 +132,13 @@ public partial class KyNhanPage : ContentPage
         string nguoiKy = TxtNguoiKyTen.Text?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(nguoiKy))
         {
-            await DisplayAlertAsync("Thiếu thông tin", "Vui lòng nhập họ tên người ký nhận.", "OK");
+            await DisplayAlertAsync("Thiếu thông tin", "Nhập họ tên người ký nhận.", "OK");
             return null;
         }
 
         if (_drawable.NetVes.Count == 0)
         {
-            bool tiepTuc = await DisplayAlertAsync("Chưa có chữ ký", "Khách hàng chưa ký xác nhận. Bạn có chắc chắn muốn kết thúc chuyến?", "Tiếp tục", "Quay lại");
+            bool tiepTuc = await DisplayAlertAsync("Chưa có chữ ký", "Người nhận chưa ký. Bạn vẫn muốn kết thúc chuyến?", "Tiếp tục", "Quay lại");
             if (!tiepTuc) return null;
         }
 

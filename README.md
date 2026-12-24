@@ -77,7 +77,7 @@ flowchart TD
     API --> GEMINI
     API --> CLOUD
     API --> SHEETS
-    API -. Shadow hoặc OcrFirst .-> OCR
+    API -. Shadow, OcrFirst hoặc OcrOnly .-> OCR
     OCR --> YOLO
     OCR --> PADDLE
 ```
@@ -145,8 +145,8 @@ dotnet run --project api/DoAnOlympics.Api.csproj
 | --- | --- |
 | http://localhost:5232/swagger | Kiểm tra API |
 | http://localhost:5232/quanly | Web quản lý và kế toán |
-| http://localhost:5232/health/live | Kiểm tra tiến trình backend |
-| http://localhost:5232/health/ready | Kiểm tra backend sẵn sàng kết nối SQL Server |
+| http://localhost:5232/trang-thai/hoat-dong | Kiểm tra tiến trình backend |
+| http://localhost:5232/trang-thai/san-sang | Kiểm tra backend sẵn sàng kết nối SQL Server |
 
 Kiểm tra SQL Server LocalDB và cấu hình kết nối nếu backend
 không thể truy cập cơ sở dữ liệu.
@@ -178,8 +178,8 @@ Các dịch vụ OCR được phát triển trong thư mục `ocr-service`.
 | Container OCR | 8001 | POST /doc-container |
 | ODO OCR | 8002 | POST /doc-odo |
 | Hóa đơn xăng | 8002 | POST /doc-hoa-don |
-| Kiểm tra Container | 8001 | GET /suc-khoe |
-| Kiểm tra Paddle | 8002 | GET /suc-khoe?loai=odo, GET /suc-khoe?loai=xang |
+| Kiểm tra Container | 8001 | GET /trang-thai |
+| Kiểm tra Paddle | 8002 | GET /trang-thai?loai=odo, GET /trang-thai?loai=xang |
 
 Từ thư mục `ocr-service`, dùng hai cửa sổ PowerShell để tạo và chạy hai môi trường riêng cho YOLO và PaddleOCR.
 
@@ -207,8 +207,11 @@ Paddle dùng các model PP-OCRv5 được khai báo trong `paddle_service.py`. K
 | `Gemini` | Dùng Gemini cho kết quả nghiệp vụ. Đây là chế độ chuẩn khi nghiệm thu bằng luồng hiện hành. |
 | `Shadow` | Luồng nghiệp vụ dùng Gemini. Backend có thể gửi bản đối chiếu sang FastAPI khi cấu hình Shadow được bật. |
 | `OcrFirst` | Thử FastAPI trước và áp dụng điều kiện fallback sang Gemini theo từng nghiệp vụ và ngân sách thời gian. |
+| `OcrOnly` | Chỉ dùng FastAPI cho nghiệp vụ đã chọn trong QA. Khi dịch vụ lỗi, tài xế có thể thử lại, chụp lại hoặc nhập tay theo nghiệp vụ. Không gọi Gemini dự phòng. |
 
-Cấu hình từng luồng bằng `OcrContainer__CheDo`, `OcrOdo__CheDo` và `OcrNhienLieu__CheDo`. Khi thử `OcrFirst`, các khóa `OcrContainer__Url`, `OcrOdo__Url` và `OcrNhienLieu__Url` trỏ đến đúng endpoint POST của dịch vụ. Đặt cả ba khóa chế độ thành `Gemini` khi chuẩn bị demo để cấu hình Shadow cũ không ảnh hưởng tới ODO hoặc nhiên liệu.
+Cấu hình từng luồng bằng `OcrContainer__CheDo`, `OcrOdo__CheDo` và `OcrNhienLieu__CheDo`. Khi thử `OcrFirst` hoặc `OcrOnly`, các khóa `OcrContainer__Url`, `OcrOdo__Url` và `OcrNhienLieu__Url` trỏ đến đúng endpoint POST của dịch vụ. Khi demo, đặt cả `DOTNET_ENVIRONMENT` và `ASPNETCORE_ENVIRONMENT` thành `QA` hoặc cùng là `DemoOcrOnly`. Chạy Backend với `--no-launch-profile` để tránh dùng nhầm cấu hình Development.
+
+Đặt cả ba khóa chế độ thành `OcrOnly` trước khi chạy. Trong hai môi trường này, Backend dừng nếu thiếu hoặc sai chế độ và ghi tên khóa cần sửa. Khi hợp lệ, Backend giữ ba chế độ đến khi khởi động lại. Chỉ nghiệm thu khi thấy log “Đã xác minh OcrOnly cho Container, ODO và nhiên liệu.” và hai đường dẫn trạng thái Backend cùng trả 200. Kiểm tra `/trang-thai` của Container và từng loại `odo`, `xang` của Paddle. Xác minh `mo_phong=false`, `san_sang_model=true` rồi gửi ảnh thử tới từng endpoint nhận dạng. Kiểm tra số lần gọi Gemini riêng cho OCR. Trợ lý kế toán giữ cấu hình riêng. Kết thúc thử nghiệm bằng cách khôi phục các giá trị QA trước đó và khởi động lại tiến trình.
 
 ## Các lệnh thường dùng
 
@@ -252,7 +255,7 @@ flowchart LR
 
 YOLO11s phát hiện từng ký tự. OpenCV hỗ trợ tiền xử lý, thử bốn góc xoay và cắt vùng quanh nhóm ký tự khi có đủ bằng chứng. Hệ thống ghép ứng viên và kiểm tra cấu trúc cùng chữ số kiểm tra ISO 6346.
 
-FastAPI trả `DOC_DUOC`, `CAN_XAC_NHAN`, `MAU_THUAN` hoặc `KHONG_DOC_DUOC`. Cả Gemini, Shadow và OcrFirst đều trả kết quả gợi ý. Tài xế đối chiếu ảnh gốc, sửa mã nếu cần rồi xác nhận. Phiếu Container có hạn 30 phút, gắn với tài xế, ảnh và `maYeuCau`. App giữ ảnh khi cần cấp lại phiếu. Backend yêu cầu phiên bản app hỗ trợ xác nhận và trả HTTP 426 cho yêu cầu quét mới từ client cũ.
+FastAPI trả `DOC_DUOC`, `CAN_XAC_NHAN`, `MAU_THUAN` hoặc `KHONG_DOC_DUOC`. Các chế độ đều trả kết quả gợi ý. Tài xế đối chiếu ảnh gốc, sửa mã nếu cần rồi xác nhận. Phiếu Container có hạn 30 phút, gắn với tài xế, ảnh và `maYeuCau`. App giữ ảnh khi cần cấp lại phiếu. Backend yêu cầu phiên bản app hỗ trợ xác nhận và trả HTTP 426 cho yêu cầu quét mới từ client cũ.
 
 ### Nhận diện ODO và nhiên liệu
 

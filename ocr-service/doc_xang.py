@@ -166,6 +166,8 @@ def tong_hop_xang(cac_luot):
     )
     if len(ket_qua_co) > 1 and ket_qua_co[1][1] == phieu:
         ket_qua.update(trang_thai="MAU_THUAN", ma_ly_do="VOTING_HOA")
+    elif any(chi_so.endswith(khac) or khac.endswith(chi_so) for khac, _ in ket_qua_co[1:]):
+        ket_qua.update(trang_thai="MAU_THUAN", ma_ly_do="CHENH_SO_CHU_SO")
     elif phieu >= 2:
         du_lieu["chi_so_cong_don"] = chi_so
         ket_qua.update(trang_thai="CAN_XAC_NHAN", ma_ly_do="DOI_CHIEU_CHI_SO_CONG_DON")

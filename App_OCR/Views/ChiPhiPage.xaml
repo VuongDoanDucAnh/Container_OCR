@@ -10,24 +10,55 @@
                         ContentLayout="Left,8" Style="{StaticResource SecondaryAction}" Clicked="BtnQuetHoaDon_Clicked" />
                 <Label Text="Số tiền đã chi" Style="{StaticResource FieldLabel}" />
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                    <Entry x:Name="EdSoTien" Placeholder="0" Keyboard="Numeric" ReturnType="Next" FontSize="22" />
+                    <Border Stroke="#7D858E" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="White" Padding="8,0" MinimumHeightRequest="48">
+                        <Border.Triggers>
+                            <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EdSoTien}, Path=IsFocused, x:DataType=Entry}" Value="True">
+                                <Setter Property="Stroke" Value="#1D4E89" />
+                                <Setter Property="StrokeThickness" Value="2" />
+                            </DataTrigger>
+                        </Border.Triggers>
+                        <Entry BackgroundColor="White" TextColor="#1B1F23" PlaceholderColor="#5B6168" x:Name="EdSoTien" Placeholder="0" Keyboard="Numeric" ReturnType="Next" FontSize="22" />
+                    </Border>
                     <Label Grid.Column="1" Text="đ" VerticalOptions="Center" />
                 </Grid>
                 <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="4">
-                    <Label Text="Giá dầu" Style="{StaticResource FieldLabel}" />
-                    <Label Grid.Column="1" Text="Lượng dầu" Style="{StaticResource FieldLabel}" />
+                    <Label Text="Đơn giá (đ/lít)" Style="{StaticResource FieldLabel}" />
+                    <Label Grid.Column="1" Text="Số lít" Style="{StaticResource FieldLabel}" />
                     <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
-                        <Entry x:Name="EdGiaDau" Placeholder="0" Keyboard="Numeric" ReturnType="Next" />
-                        <Label Grid.Column="1" Text="đ/lít" VerticalOptions="Center" />
+                        <Border Stroke="#7D858E" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="White" Padding="8,0" MinimumHeightRequest="48">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EdGiaDau}, Path=IsFocused, x:DataType=Entry}" Value="True">
+                                    <Setter Property="Stroke" Value="#1D4E89" />
+                                    <Setter Property="StrokeThickness" Value="2" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <Entry BackgroundColor="White" TextColor="#1B1F23" PlaceholderColor="#5B6168" x:Name="EdGiaDau" Placeholder="0" Keyboard="Numeric" ReturnType="Next" />
+                        </Border>
                     </Grid>
                     <Grid Grid.Row="1" Grid.Column="1" ColumnDefinitions="*,Auto">
-                        <Entry x:Name="EdSoLit" Placeholder="0" Keyboard="Numeric" ReturnType="Next" />
-                        <Label Grid.Column="1" Text="lít" VerticalOptions="Center" />
+                        <Border Stroke="#7D858E" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="White" Padding="8,0" MinimumHeightRequest="48">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EdSoLit}, Path=IsFocused, x:DataType=Entry}" Value="True">
+                                    <Setter Property="Stroke" Value="#1D4E89" />
+                                    <Setter Property="StrokeThickness" Value="2" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <Entry BackgroundColor="White" TextColor="#1B1F23" PlaceholderColor="#5B6168" x:Name="EdSoLit" Placeholder="0" Keyboard="Numeric" ReturnType="Next" />
+                        </Border>
                     </Grid>
                 </Grid>
-                <Label Text="Nhập tiền bằng số nguyên, không dùng dấu phân cách. Số lít có thể dùng dấu phẩy hoặc dấu chấm thập phân." Style="{StaticResource Caption}" />
-                <Entry x:Name="EdGhiChu" Placeholder="Ghi chú" ReturnType="Done" />
-                <Button x:Name="BtnGuiChiPhi" Text="Gửi báo chi phí" Clicked="BtnGuiChiPhi_Clicked" />
+                <Label Text="Nhập số tiền nguyên. Số lít có thể dùng dấu phẩy hoặc dấu chấm." Style="{StaticResource Caption}" />
+                <Label Text="Ghi chú" Style="{StaticResource FieldLabel}" />
+                <Border Stroke="#7D858E" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="White" Padding="8,0" MinimumHeightRequest="48">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EdGhiChu}, Path=IsFocused, x:DataType=Entry}" Value="True">
+                            <Setter Property="Stroke" Value="#1D4E89" />
+                            <Setter Property="StrokeThickness" Value="2" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Entry BackgroundColor="White" TextColor="#1B1F23" PlaceholderColor="#5B6168" x:Name="EdGhiChu" ReturnType="Done" />
+                </Border>
+                <Button x:Name="BtnGuiChiPhi" Text="Gửi chi phí" Clicked="BtnGuiChiPhi_Clicked" />
                 <Label x:Name="LblKetQua" Text="">
                     <Label.Triggers>
                         <Trigger TargetType="Label" Property="Text" Value=""><Setter Property="IsVisible" Value="False" /></Trigger>
