@@ -1,0 +1,390 @@
+﻿@{
+    ViewData["Trang"] = "don";
+    ViewData["TieuDe"] = "Nhập đơn từ Excel";
+}
+
+<style>
+    .excel-luong { max-width: 1080px; }
+    .excel-buoc { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 0 0 16px; padding: 0; list-style: none; }
+    .excel-buoc li { padding: 10px 6px 9px 0; border-bottom: 2px solid var(--vien); color: var(--chu-phu); font-weight: 600; }
+    .excel-buoc span { display: inline-grid; place-items: center; width: 23px; height: 23px; margin-right: 5px; border-radius: 50%; color: var(--xanh-dam); background: var(--xanh-nhat); font-size: 12px; }
+    .excel-luong .buoc-chon,
+    .excel-luong:has(#ket-qua:not([hidden])) .buoc-kiem,
+    .excel-luong:has(#ket-qua-cuoi:not([hidden])) .buoc-xac-nhan { border-bottom-color: var(--xanh); color: var(--xanh-dam); }
+    .excel-luong:has(#ket-qua:not([hidden])) .buoc-chon,
+    .excel-luong:has(#ket-qua-cuoi:not([hidden])) .excel-buoc li:not(.buoc-xac-nhan) { border-bottom-color: var(--vien); color: var(--chu-phu); }
+    .excel-upload { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px; margin-top: 14px; }
+    .excel-chon-tep { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-width: 0; }
+    .excel-file { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+    .excel-file:focus-visible + label { outline: 3px solid #2874c4; outline-offset: 3px; }
+    .excel-ten-tep { min-width: 0; overflow-wrap: anywhere; }
+    .excel-trang-thai { margin: 10px 0 0; }
+    .excel-trang-thai:empty { margin: 0; }
+    .excel-luong .nut-chinh:disabled { opacity: .55; cursor: not-allowed; }
+    .excel-luong .the-so { border-radius: 6px; }
+    .excel-luong .the-so .so { font-size: 23px; }
+    .excel-tuy-chon { display: flex; align-items: start; gap: 8px; margin-top: 12px; }
+    .excel-tuy-chon input { accent-color: var(--xanh); }
+    .excel-xac-nhan { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    @@media (max-width: 560px) {
+        .excel-buoc li { font-size: 13px; }
+        .excel-buoc span { width: 18px; height: 18px; margin-right: 3px; }
+        .excel-upload { grid-template-columns: minmax(0, 1fr); }
+        .excel-luong .nut-chinh { width: 100%; }
+    }
+</style>
+
+<div class="tieu-de-trang">
+    <div>
+        <h1>Nhập đơn từ Excel</h1>
+    </div>
+    <a class="nut-phu" href="/quanly/don-hang">Quay lại danh sách</a>
+</div>
+
+<div class="excel-luong">
+    <ol class="excel-buoc" aria-label="Quy trình nhập Excel">
+        <li class="buoc-chon"><span>1</span> Chọn tệp</li>
+        <li class="buoc-kiem"><span>2</span> Rà soát</li>
+        <li class="buoc-xac-nhan"><span>3</span> Xác nhận</li>
+    </ol>
+
+    <section class="khung" aria-labelledby="excel-upload-title">
+        @Html.AntiForgeryToken()
+        <h2 id="excel-upload-title">Chọn tệp đơn hàng</h2>
+        <div class="excel-upload">
+            <div class="truong">
+                <div class="excel-chon-tep">
+                    <input type="file" id="file-excel" accept=".xlsx" class="excel-file" aria-describedby="excel-dinh-dang" />
+                    <label class="nut-phu" for="file-excel">Chọn tệp</label>
+                    <span id="excel-ten-tep" class="nho excel-ten-tep" aria-live="polite">Chưa chọn tệp</span>
+                </div>
+            </div>
+            <button type="button" id="nut-xem-truoc" class="nut-chinh">Xem trước</button>
+        </div>
+        <p id="excel-dinh-dang" class="phu">Tệp .xlsx · tối đa 5 MB</p>
+        <p id="thong-bao" class="nho excel-trang-thai" role="status" aria-live="polite" aria-atomic="true"></p>
+    </section>
+
+    <section id="ket-qua" aria-labelledby="excel-preview-title" hidden>
+        <div class="khung-dau">
+            <h2 id="excel-preview-title">Kết quả xem trước</h2>
+        </div>
+        <div class="luoi-the" id="the-tom-tat"></div>
+
+        <div class="khung" id="khung-tuyen-moi" hidden>
+            <div class="khung-dau">
+                <h2>Tuyến chưa có trong hệ thống</h2>
+            </div>
+            <div class="cuon-ngang" tabindex="0" role="region" aria-label="Bảng tuyến mới, có thể cuộn ngang">
+                <table class="bang bang-nghiep-vu">
+                    <thead>
+                        <tr>
+                            <th scope="col">Tên tuyến</th>
+                            <th scope="col">Điểm đi</th>
+                            <th scope="col">Điểm đến</th>
+                            <th scope="col">Số km</th>
+                            <th scope="col">Số đơn</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bang-tuyen-moi"></tbody>
+                </table>
+            </div>
+            <label class="excel-tuy-chon">
+                <input type="checkbox" id="tao-tuyen-moi" checked />
+                Tạo các tuyến này và nhập các đơn thuộc tuyến đó
+            </label>
+        </div>
+
+        <div class="khung" id="khung-loi" hidden>
+            <div class="khung-dau">
+                <h2>Dòng cần sửa trong tệp</h2>
+                <span class="nho">Các dòng này sẽ không được tạo.</span>
+            </div>
+            <div class="cuon-ngang" tabindex="0" role="region" aria-label="Bảng lỗi Excel, có thể cuộn ngang">
+                <table class="bang">
+                    <thead>
+                        <tr>
+                            <th scope="col">Dòng Excel</th>
+                            <th scope="col">Mã đơn</th>
+                            <th scope="col">Lý do</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bang-loi"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <details class="khung" id="khung-da-co" hidden>
+            <summary id="tieu-de-da-co"></summary>
+            <div class="noi-dung-cong-cu">
+                <p id="ds-da-co" class="nho" style="margin:0;overflow-wrap:anywhere"></p>
+            </div>
+        </details>
+
+        <div class="khung excel-xac-nhan">
+            <div>
+                <h2>Xác nhận nhập đơn</h2>
+                <p class="phu">Kiểm tra các dòng bị bỏ qua và lựa chọn tạo tuyến mới.</p>
+            </div>
+            <button type="button" id="nut-xac-nhan" class="nut-chinh">Xác nhận tạo đơn hàng</button>
+        </div>
+    </section>
+
+    <div id="ket-qua-cuoi" class="khung" role="status" aria-live="polite" hidden></div>
+</div>
+
+<script>
+    (function () {
+        const URL_XEM_TRUOC = '/quanly/don-hang/nhap-excel/xem-truoc';
+        const URL_XAC_NHAN = '/quanly/don-hang/nhap-excel/xac-nhan';
+        const KICH_THUOC_TOI_DA = 5 * 1024 * 1024;
+
+        const oFile = document.getElementById('file-excel');
+        const tenFile = document.getElementById('excel-ten-tep');
+        const nutXemTruoc = document.getElementById('nut-xem-truoc');
+        const nutXacNhan = document.getElementById('nut-xac-nhan');
+        const thongBao = document.getElementById('thong-bao');
+        const ketQua = document.getElementById('ket-qua');
+        const ketQuaCuoi = document.getElementById('ket-qua-cuoi');
+        const oTaoTuyenMoi = document.getElementById('tao-tuyen-moi');
+        const khungTuyenMoi = document.getElementById('khung-tuyen-moi');
+        const khungLoi = document.getElementById('khung-loi');
+        const khungDaCo = document.getElementById('khung-da-co');
+        const token = document.querySelector('input[name="__RequestVerificationToken"]');
+
+        let tomTat = null;
+
+        function xoa(phanTu) {
+            while (phanTu.firstChild) {
+                phanTu.removeChild(phanTu.firstChild);
+            }
+        }
+
+        function them(cha, the, chu, lop) {
+            const phanTu = document.createElement(the);
+            if (chu !== undefined && chu !== null) {
+                phanTu.textContent = String(chu);
+            }
+            if (lop) {
+                phanTu.className = lop;
+            }
+            cha.appendChild(phanTu);
+            return phanTu;
+        }
+
+        function baoLoi(chu) {
+            thongBao.style.color = '#c62828';
+            thongBao.textContent = chu;
+        }
+
+        function baoThuong(chu) {
+            thongBao.style.color = '';
+            thongBao.textContent = chu;
+        }
+
+        async function gui(url, taoTuyenMoi) {
+            const form = new FormData();
+            form.append('File', oFile.files[0]);
+            form.append('TaoTuyenMoi', taoTuyenMoi ? 'true' : 'false');
+            form.append('__RequestVerificationToken', token ? token.value : '');
+
+            let phanHoi;
+            try {
+                phanHoi = await fetch(url, {
+                    method: 'POST',
+                    body: form,
+                    credentials: 'same-origin',
+                    headers: { 'Accept': 'application/json' }
+                });
+            } catch (loi) {
+                return { loi: 'Không kết nối được tới máy chủ. Kiểm tra API đang chạy rồi thử lại.' };
+            }
+
+            const kieu = phanHoi.headers.get('content-type') || '';
+            if (!kieu.includes('application/json')) {
+                if (phanHoi.redirected) {
+                    return { loi: 'Phiên đăng nhập đã hết hạn. Hãy tải lại trang và đăng nhập lại.' };
+                }
+                if (phanHoi.status === 400) {
+                    return { loi: 'Mã bảo mật của trang đã hết hạn. Nhấn F5 để tải lại trang rồi thử lại.' };
+                }
+                if (phanHoi.status >= 500) {
+                    return { loi: 'Máy chủ gặp lỗi ' + phanHoi.status + '. Vui lòng thử lại.' };
+                }
+                return { loi: 'Phản hồi máy chủ không hợp lệ. Mã ' + phanHoi.status + '.' };
+            }
+
+            const duLieu = await phanHoi.json();
+            if (!phanHoi.ok) {
+                return { loi: duLieu.loi || 'Có lỗi xảy ra.' };
+            }
+            return { duLieu: duLieu };
+        }
+
+        function soDonSeTao() {
+            if (!tomTat) {
+                return 0;
+            }
+            return tomTat.soDonSanSangTao + (oTaoTuyenMoi.checked ? tomTat.soDonCanTaoTuyenMoi : 0);
+        }
+
+        function capNhatNutXacNhan() {
+            const n = soDonSeTao();
+            nutXacNhan.textContent = n > 0 ? 'Xác nhận tạo ' + n + ' đơn hàng' : 'Không có đơn nào để tạo';
+            nutXacNhan.disabled = n === 0;
+        }
+
+        function veKetQuaXemTruoc(d) {
+            const theTomTat = document.getElementById('the-tom-tat');
+            xoa(theTomTat);
+            const cacThe = [
+                ['Tổng số dòng', d.tongSoDong, ''],
+                ['Sẵn sàng tạo', d.soDonSanSangTao, ''],
+                ['Cần tạo tuyến mới', d.soDonCanTaoTuyenMoi, ''],
+                ['Đơn trùng', d.soDongDaCoTrongHeThong, ''],
+                ['Dòng lỗi', d.soDongLoi, d.soDongLoi > 0 ? 'canh-bao' : '']
+            ];
+            cacThe.forEach(function (muc) {
+                const the = them(theTomTat, 'div', null, ('the-so ' + muc[2]).trim());
+                them(the, 'div', muc[0], 'nhan');
+                them(the, 'div', muc[1], 'so');
+            });
+
+            const bangTuyenMoi = document.getElementById('bang-tuyen-moi');
+            xoa(bangTuyenMoi);
+            d.tuyenMoi.forEach(function (t) {
+                const hang = them(bangTuyenMoi, 'tr');
+                them(hang, 'td', t.tenTuyen);
+                them(hang, 'td', t.diemDi);
+                them(hang, 'td', t.diemDen);
+                them(hang, 'td', Number(t.khoangCachKm).toLocaleString('vi-VN'));
+                them(hang, 'td', t.soDon);
+            });
+            khungTuyenMoi.hidden = d.tuyenMoi.length === 0;
+            oTaoTuyenMoi.checked = true;
+
+            const bangLoi = document.getElementById('bang-loi');
+            xoa(bangLoi);
+            d.dongLoi.forEach(function (dong) {
+                const hang = them(bangLoi, 'tr');
+                them(hang, 'td', dong.soDong);
+                them(hang, 'td', dong.maDon);
+                them(hang, 'td', dong.loi.join(' '));
+            });
+            khungLoi.hidden = d.dongLoi.length === 0;
+
+            khungDaCo.hidden = d.dongDaCo.length === 0;
+            document.getElementById('tieu-de-da-co').textContent =
+                d.dongDaCo.length + ' dòng trùng';
+            document.getElementById('ds-da-co').textContent = d.dongDaCo
+                .map(function (dong) { return 'Dòng ' + dong.soDong + ': ' + dong.maDon; })
+                .join(' · ');
+
+            capNhatNutXacNhan();
+        }
+
+        function veKetQuaCuoi(d) {
+            xoa(ketQuaCuoi);
+            const dau = them(ketQuaCuoi, 'div', null, 'khung-dau');
+            them(dau, 'h2', 'Đã nhập xong');
+            them(ketQuaCuoi, 'p', 'Đã tạo ' + d.soDonDaTao + ' đơn hàng và ' + d.soTuyenMoiDaTao + ' tuyến mới.');
+
+            const ghiChu = [];
+            if (d.soDongDaCoTrongHeThong > 0) {
+                ghiChu.push(d.soDongDaCoTrongHeThong + ' dòng trùng đã bỏ qua');
+            }
+            if (d.soDongLoi > 0) {
+                ghiChu.push(d.soDongLoi + ' dòng lỗi không được tạo');
+            }
+            if (d.soDongBoQuaDoChuaCoTuyen > 0) {
+                ghiChu.push(d.soDongBoQuaDoChuaCoTuyen + ' dòng bị bỏ qua vì tuyến chưa có');
+            }
+            if (ghiChu.length > 0) {
+                them(ketQuaCuoi, 'p', ghiChu.join('; ') + '.', 'nho');
+            }
+            them(ketQuaCuoi, 'p', 'Các đơn được xếp theo ngày chạy ghi trong file, hãy chọn đúng ngày ở trang danh sách để xem.', 'nho');
+
+            const lienKet = them(ketQuaCuoi, 'a', 'Xem danh sách đơn', 'nut-phu');
+            lienKet.href = '/quanly/don-hang';
+
+            if (d.danhSachMaDon && d.danhSachMaDon.length > 0) {
+                const chiTiet = them(ketQuaCuoi, 'details');
+                chiTiet.style.marginTop = '14px';
+                them(chiTiet, 'summary', 'Mã đơn đã tạo', 'nho');
+                them(chiTiet, 'p', d.danhSachMaDon.join(', '), 'nho');
+            }
+            ketQuaCuoi.hidden = false;
+        }
+
+        oFile.addEventListener('change', function () {
+            tenFile.textContent = oFile.files[0]?.name || 'Chưa chọn tệp';
+            tomTat = null;
+            ketQua.hidden = true;
+            ketQuaCuoi.hidden = true;
+            baoThuong('');
+        });
+
+        oTaoTuyenMoi.addEventListener('change', capNhatNutXacNhan);
+
+        nutXemTruoc.addEventListener('click', async function () {
+            ketQua.hidden = true;
+            ketQuaCuoi.hidden = true;
+
+            const file = oFile.files[0];
+            if (!file) {
+                baoLoi('Chọn tệp Excel .xlsx.');
+                return;
+            }
+            if (!file.name.toLowerCase().endsWith('.xlsx')) {
+                baoLoi('Chỉ hỗ trợ tệp .xlsx.');
+                return;
+            }
+            if (file.size > KICH_THUOC_TOI_DA) {
+                baoLoi('Tệp vượt quá 5 MB.');
+                return;
+            }
+
+            nutXemTruoc.disabled = true;
+            baoThuong('Đang đọc tệp…');
+            const kq = await gui(URL_XEM_TRUOC, false);
+            nutXemTruoc.disabled = false;
+
+            if (kq.loi) {
+                baoLoi(kq.loi);
+                return;
+            }
+
+            baoThuong('');
+            tomTat = kq.duLieu;
+            veKetQuaXemTruoc(tomTat);
+            ketQua.hidden = false;
+        });
+
+        nutXacNhan.addEventListener('click', async function () {
+            const n = soDonSeTao();
+            if (n === 0) {
+                return;
+            }
+            if (!window.confirm('Tạo ' + n + ' đơn hàng vào hệ thống?')) {
+                return;
+            }
+
+            nutXacNhan.disabled = true;
+            nutXemTruoc.disabled = true;
+            baoThuong('Đang tạo đơn…');
+            const kq = await gui(URL_XAC_NHAN, oTaoTuyenMoi.checked);
+            nutXemTruoc.disabled = false;
+
+            if (kq.loi) {
+                capNhatNutXacNhan();
+                baoLoi(kq.loi);
+                return;
+            }
+
+            baoThuong('');
+            tomTat = null;
+            ketQua.hidden = true;
+            veKetQuaCuoi(kq.duLieu);
+        });
+    })();
+</script>

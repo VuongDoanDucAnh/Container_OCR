@@ -1,43 +1,91 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="App_OCR.ScanPage"
-             BackgroundColor="{StaticResource JadeSoft}">
+             x:Class="App_OCR.ScanPage" Title="Quét container" BackgroundColor="{StaticResource Surface}">
+    <ScrollView x:Name="TrangQuet" SafeAreaEdges="All">
+        <VerticalStackLayout Padding="20,16,20,32" Spacing="16">
+            <Label Text="Quét container" Style="{StaticResource Headline}" SemanticProperties.HeadingLevel="Level1" />
 
-    <ScrollView>
-        <VerticalStackLayout Padding="30,20" Spacing="15">
+            <VerticalStackLayout Spacing="4">
+                <Label Text="Loại hình chuyến" Style="{StaticResource FieldLabel}" />
+                <Border Stroke="#7D858E" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="White" Padding="8,0" MinimumHeightRequest="48">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference PkLoaiHinh}, Path=IsFocused, x:DataType=Picker}" Value="True">
+                            <Setter Property="Stroke" Value="#1D4E89" />
+                            <Setter Property="StrokeThickness" Value="2" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Picker BackgroundColor="White" TextColor="#1B1F23" TitleColor="#5B6168" x:Name="PkLoaiHinh" Title="Chọn loại hình" SemanticProperties.Hint="Loại hình chuyến" />
+                </Border>
+                <Label Text="Bãi, cảng" Style="{StaticResource FieldLabel}" Margin="0,4,0,0" />
+                <Border Stroke="#7D858E" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="White" Padding="8,0" MinimumHeightRequest="48">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EdDiaDiem}, Path=IsFocused, x:DataType=Entry}" Value="True">
+                            <Setter Property="Stroke" Value="#1D4E89" />
+                            <Setter Property="StrokeThickness" Value="2" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Entry BackgroundColor="White" TextColor="#1B1F23" PlaceholderColor="#5B6168" x:Name="EdDiaDiem" Placeholder="Nhập địa điểm" SemanticProperties.Hint="Địa điểm bãi hoặc cảng" ReturnType="Done" />
+                </Border>
+            </VerticalStackLayout>
 
-            <Label Text="Quét mã container" FontSize="22"
-                   TextColor="{StaticResource JadeDark}" HorizontalOptions="Center" />
+            <VerticalStackLayout Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                    <Label Text="Ảnh container" Style="{StaticResource Title}" VerticalOptions="Center" SemanticProperties.HeadingLevel="Level2" />
+                    <Button x:Name="BtnChupLai" Grid.Column="1" Text="Bỏ ảnh" IsVisible="False"
+                            Style="{StaticResource SecondaryAction}" Clicked="BtnChupLai_Clicked" />
+                </Grid>
+                <Border BackgroundColor="{StaticResource PhotoSurface}" Stroke="{StaticResource FieldOutline}" Padding="0">
+                    <Grid HeightRequest="164">
+                        <Grid.Triggers>
+                            <DataTrigger TargetType="Grid" Binding="{Binding Source={x:Reference VslChoAnh}, Path=IsVisible}" Value="False">
+                                <Setter Property="HeightRequest" Value="228" />
+                            </DataTrigger>
+                        </Grid.Triggers>
+                        <Image x:Name="ImgPreview" Aspect="AspectFit" SemanticProperties.Description="Ảnh container đã chọn" />
+                        <VerticalStackLayout x:Name="VslChoAnh" VerticalOptions="Center" Padding="16,0" Spacing="8">
+                            <Image Source="tab_chuphinh.png" WidthRequest="32" HeightRequest="32" HorizontalOptions="Center" />
+                            <Label Text="Chụp rõ mã trên vỏ container" HorizontalTextAlignment="Center" TextColor="{StaticResource Gray600}" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+                <Button x:Name="BtnGuiAnh" Text="Gửi ảnh" IsVisible="False" Clicked="BtnGuiAnh_Clicked" />
+                <Grid ColumnDefinitions="Auto,*">
+                    <ActivityIndicator x:Name="LoadingScan" IsRunning="False" IsVisible="False" Margin="0,0,8,0"
+                                       WidthRequest="20" HeightRequest="20" Color="{StaticResource StatusRunText}" />
+                    <Label x:Name="LblKetQua" Grid.Column="1" Text="" VerticalOptions="Center" TextColor="{StaticResource Gray900}">
+                        <Label.Triggers>
+                            <Trigger TargetType="Label" Property="Text" Value="">
+                                <Setter Property="IsVisible" Value="False" />
+                            </Trigger>
+                            <DataTrigger TargetType="Label" Binding="{Binding Source={x:Reference LoadingScan}, Path=IsRunning}" Value="True">
+                                <Setter Property="TextColor" Value="{StaticResource StatusRunText}" />
+                            </DataTrigger>
+                        </Label.Triggers>
+                    </Label>
+                </Grid>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button x:Name="BtnChupAnh" Text="Chụp ảnh" Clicked="BtnChupAnh_Clicked" />
+                    <Button x:Name="BtnChonThuVien" Grid.Column="1" Text="Chọn ảnh"
+                            Style="{StaticResource SecondaryAction}" Clicked="BtnChonThuVien_Clicked" />
+                </Grid>
+            </VerticalStackLayout>
 
-            <Border StrokeShape="RoundRectangle 12" Stroke="{StaticResource JadeLight}"
-                    StrokeThickness="1" HeightRequest="250" BackgroundColor="White" Padding="0">
-                <Image x:Name="ImgPreview" Aspect="AspectFit" />
-            </Border>
-
-            <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
-                <Button x:Name="BtnChupAnh" Text="Chụp ảnh"
-                        BackgroundColor="{StaticResource JadePrimary}" TextColor="White"
-                        Clicked="BtnChupAnh_Clicked" />
-                <Button x:Name="BtnChonThuVien" Text="Chọn từ thư viện"
-                        BackgroundColor="{StaticResource JadeLight}" TextColor="White"
-                        Clicked="BtnChonThuVien_Clicked" />
-            </HorizontalStackLayout>
-
-            <Button x:Name="BtnChupLai" Text="Chụp lại"
-                    BackgroundColor="{StaticResource Gray400}" TextColor="White"
-                    IsVisible="False" Clicked="BtnChupLai_Clicked" />
-
-            <Button x:Name="BtnGui" Text="Gửi" IsEnabled="False"
-                    BackgroundColor="{StaticResource JadeDark}" TextColor="White"
-                    Clicked="BtnGui_Clicked" />
-
-            <ActivityIndicator x:Name="LoadingScan" IsRunning="False" IsVisible="False"
-                                Color="{StaticResource JadePrimary}" />
-
-            <Label x:Name="LblKetQua" Text="" HorizontalOptions="Center" />
-
+            <BoxView HeightRequest="1" />
+            <VerticalStackLayout Spacing="8">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                        <Label Text="Đồng bộ ảnh" Style="{StaticResource Title}" SemanticProperties.HeadingLevel="Level2" />
+                        <Border x:Name="BrdChoGui" HorizontalOptions="Start" Padding="8,3" IsVisible="False"
+                                BackgroundColor="{StaticResource StatusWaitBg}" StrokeThickness="0">
+                            <Label x:Name="LblSoChoGui" Text="Chờ gửi: 0" FontFamily="BeVietnamSemibold" FontSize="13"
+                                   TextColor="{StaticResource StatusWaitText}" />
+                        </Border>
+                    </VerticalStackLayout>
+                    <Button x:Name="BtnDongBoNgay" Grid.Column="1" VerticalOptions="Center" Text="Đồng bộ ngay"
+                            Style="{StaticResource SecondaryAction}" Clicked="BtnDongBoNgay_Clicked" />
+                </Grid>
+            </VerticalStackLayout>
         </VerticalStackLayout>
     </ScrollView>
-
 </ContentPage>

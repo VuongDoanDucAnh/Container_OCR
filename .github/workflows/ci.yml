@@ -1,0 +1,126 @@
+name: AoDA CI
+
+on:
+  push:
+    branches: [main, BoSungTinhNangSanPham]
+  pull_request:
+    branches: [main, BoSungTinhNangSanPham]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aoda-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+
+jobs:
+  backend:
+    name: Backend .NET 10
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/aoda-dotnet
+        with:
+          dotnet-version: 10.0.x
+      - name: Build Backend
+        run: dotnet build api/DoAnOlympics.Api.csproj -c Release
+      - name: Smoke test HTTP
+        shell: pwsh
+        run: ./scripts/kiem-tra-backend-ci.ps1 -ThuMucBuild api/bin/Release/net10.0
+
+  ocr:
+    name: 35 ca kiểm thử OCR
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      OCR_CONTAINER_MODE: mock
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: ocr-service/requirements-ci.txt
+      - name: Cài thư viện kiểm thử
+        run: python -m pip install -r ocr-service/requirements-ci.txt
+      - name: Chạy kiểm thử Container, ODO và nhiên liệu
+        run: python -m unittest discover -s ocr-service -p 'test_*service.py' -v
+
+  android:
+    name: Android Release ARM64
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/BoSungTinhNangSanPham')
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/aoda-dotnet
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Cài workload MAUI Android
+        run: dotnet workload install maui-android
+      - name: Build và xác minh APK ký thử
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $khoaThu = Join-Path $env:RUNNER_TEMP 'aoda-ci-debug.keystore'
+          & (Join-Path $env:JAVA_HOME 'bin/keytool.exe') -genkeypair -noprompt -keystore $khoaThu -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 365 -dname 'CN=AoDA CI Test'
+          dotnet build App_OCR/App_OCR.csproj -c Release -f net10.0-android -p:TargetFrameworks=net10.0-android -r android-arm64 -p:AndroidPackageFormats=apk -p:AndroidKeyStore=true "-p:AndroidSigningKeyStore=$khoaThu" -p:AndroidSigningKeyAlias=androiddebugkey -p:AndroidSigningStorePass=android -p:AndroidSigningKeyPass=android "-p:JavaSdkDirectory=$env:JAVA_HOME" "-p:AndroidSdkDirectory=$env:ANDROID_HOME"
+          $apk = 'App_OCR/bin/Release/net10.0-android/android-arm64/com.companyname.app_ocr-Signed.apk'
+          $congCu = Join-Path $env:ANDROID_HOME 'build-tools/36.0.0'
+          & (Join-Path $congCu 'apksigner.bat') verify $apk
+          $thongTin = & (Join-Path $congCu 'aapt.exe') dump badging $apk
+          if (-not ($thongTin -match "^native-code: 'arm64-v8a'\s*$")) {
+            throw 'APK CI không có ABI arm64-v8a.'
+          }
+
+  publish:
+    name: Gói Backend/Web win-x64
+    needs: [backend, ocr, android]
+    if: ${{ !cancelled() && needs.backend.result == 'success' && needs.ocr.result == 'success' && (needs.android.result == 'success' || needs.android.result == 'skipped') }}
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/aoda-dotnet
+        with:
+          dotnet-version: 10.0.x
+      - name: Publish Backend/Web
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          dotnet publish api/DoAnOlympics.Api.csproj -c Release -r win-x64 --self-contained false -p:UseAppHost=false -p:DebugType=None -p:DebugSymbols=false -o "$env:RUNNER_TEMP/aoda-publish"
+          ./scripts/kiem-tra-backend-ci.ps1 -ThuMucPublish "$env:RUNNER_TEMP/aoda-publish" -TepZip "$env:RUNNER_TEMP/aoda-win-x64-$env:GITHUB_SHA.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aoda-win-x64-${{ github.sha }}
+          path: ${{ runner.temp }}/aoda-win-x64-${{ github.sha }}.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3

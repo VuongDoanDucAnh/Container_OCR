@@ -1,0 +1,123 @@
+@model TaoDonHangForm
+@{
+    ViewData["Trang"] = "don";
+    ViewData["TieuDe"] = "Tạo đơn hàng";
+    var dsTuyen = ViewBag.DsTuyen as List<TuyenDuong> ?? new List<TuyenDuong>();
+    var loi = ViewBag.Loi as string;
+}
+
+<style>
+    .o-hien-thi { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 7px; min-width: 0; }
+    .o-hien-thi input { min-width: 0; width: 100%; }
+    .o-hien-thi .gia-tri-hien-thi { display: none; position: absolute; top: 50%; left: 11px; transform: translateY(-50%); pointer-events: none; font-weight: 400; }
+    .o-hien-thi.co-gia-tri:not(:focus-within) .gia-tri-hien-thi { display: block; }
+    .o-hien-thi.co-gia-tri:not(:focus-within) input { color: transparent; }
+    .o-hien-thi.co-gia-tri:not(:focus-within) input::-webkit-datetime-edit { opacity: 0; }
+    .o-hien-thi .don-vi { white-space: nowrap; }
+    .o-hien-thi.co-gia-tri:not(:focus-within) .don-vi { visibility: hidden; }
+    .don-khu-vuc { max-width: 900px; }
+    .don-khu-vuc fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+    .don-khu-vuc fieldset + fieldset { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--vien); }
+    .don-khu-vuc legend { margin: 0 0 12px; padding: 0; font-size: 17px; font-weight: 700; }
+    .don-truong { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .don-truong .o-nhap { width: 100%; }
+    .don-khu-vuc .nhom-nut { margin-top: 20px; }
+    @@media (max-width: 560px) {
+        .don-truong { grid-template-columns: minmax(0, 1fr); }
+        .don-khu-vuc .nut-chinh { width: 100%; }
+    }
+</style>
+
+<div class="tieu-de-trang">
+    <div>
+        <h1>Tạo đơn hàng</h1>
+    </div>
+    <a class="nut-phu" href="/quanly/don-hang">Quay lại danh sách</a>
+</div>
+
+<div class="khung don-khu-vuc">
+    @if (!string.IsNullOrEmpty(loi))
+    {
+        <p class="loi" role="alert" style="margin-top:0">@loi</p>
+    }
+
+    <form method="post" action="/quanly/don-hang/tao">
+        @Html.AntiForgeryToken()
+
+        <fieldset>
+            <legend>Lịch chạy và hàng hóa</legend>
+            <div class="don-truong">
+                <div class="truong">
+                    <label for="don-tuyen">Tuyến đường</label>
+                    <select class="o-nhap" id="don-tuyen" name="TuyenDuongId" required>
+                        <option value="">Chọn tuyến</option>
+                        @foreach (var t in dsTuyen)
+                        {
+                            <option value="@t.Id" selected="@(Model.TuyenDuongId == t.Id)">@t.TenTuyen · @t.DiemDi → @t.DiemDen</option>
+                        }
+                    </select>
+                </div>
+                <div class="truong">
+                    <label for="don-ngay">Ngày chạy</label>
+                    <span class="o-hien-thi" data-hien-thi-gia-tri>
+                        <input class="o-nhap" id="don-ngay" type="date" name="NgayChay" value="@Model.NgayChay.ToString("yyyy-MM-dd")" required />
+                        <span class="gia-tri-hien-thi" aria-hidden="true"></span>
+                    </span>
+                </div>
+                <div class="truong">
+                    <label for="don-khach">Khách hàng</label>
+                    <input class="o-nhap" id="don-khach" name="TenKhachHang" required value="@Model.TenKhachHang" />
+                </div>
+                <div class="truong">
+                    <label for="don-hang">Loại hàng</label>
+                    <input class="o-nhap" id="don-hang" name="LoaiHang" required value="@Model.LoaiHang" />
+                </div>
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Thông tin bổ sung</legend>
+            <div class="don-truong">
+                <div class="truong">
+                    <label for="don-doanh-thu">Doanh thu dự kiến</label>
+                    <span class="o-hien-thi" data-hien-thi-gia-tri>
+                        <input class="o-nhap" id="don-doanh-thu" type="number" name="DoanhThu" step="1000" min="0" value="@Model.DoanhThu" />
+                        <span class="gia-tri-hien-thi" aria-hidden="true"></span>
+                        <span class="nho don-vi" aria-hidden="true">đ</span>
+                    </span>
+                </div>
+                <div class="truong">
+                    <label for="don-ghi-chu">Ghi chú</label>
+                    <input class="o-nhap" id="don-ghi-chu" name="GhiChu" value="@Model.GhiChu" />
+                </div>
+            </div>
+        </fieldset>
+
+        <div class="nhom-nut">
+            <button type="submit" class="nut-chinh">Tạo đơn hàng</button>
+        </div>
+    </form>
+</div>
+
+<script>
+    (() => {
+        const dinhDangTien = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
+
+        document.querySelectorAll('[data-hien-thi-gia-tri]').forEach(khung => {
+            const oNhap = khung.querySelector('input');
+            const hienThi = khung.querySelector('.gia-tri-hien-thi');
+
+            function capNhat() {
+                const coGiaTri = oNhap.value !== '';
+                khung.classList.toggle('co-gia-tri', coGiaTri);
+                hienThi.textContent = !coGiaTri ? '' : oNhap.type === 'date'
+                    ? oNhap.value.split('-').reverse().join('/')
+                    : dinhDangTien.format(oNhap.valueAsNumber) + '\u00a0đ';
+            }
+
+            oNhap.addEventListener('input', capNhat);
+            oNhap.addEventListener('change', capNhat);
+            capNhat();
+        });
+    })();
+</script>

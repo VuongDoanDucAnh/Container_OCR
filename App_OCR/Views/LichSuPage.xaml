@@ -1,38 +1,27 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="App_OCR.LichSuPage"
-             BackgroundColor="{StaticResource JadeSoft}">
-
-    <Grid Padding="20" RowDefinitions="Auto,Auto,*">
-
-        <Label Grid.Row="0" Text="Lịch sử quét" FontSize="22"
-               TextColor="{StaticResource JadeDark}" Margin="0,0,0,15" />
-
-        <ActivityIndicator Grid.Row="1" x:Name="LoadingLichSu" IsRunning="False" IsVisible="False"
-                            Color="{StaticResource JadePrimary}" Margin="0,0,0,10" />
-
-        <RefreshView Grid.Row="2" x:Name="RvLichSu" Refreshing="RvLichSu_Refreshing">
-            <CollectionView x:Name="CvLichSu">
-                <CollectionView.EmptyView>
-                    <Label x:Name="LblTrangThai" Text="Chưa có dữ liệu"
-                           HorizontalOptions="Center" Margin="0,40,0,0" />
-                </CollectionView.EmptyView>
+             x:Class="App_OCR.LichSuPage" BackgroundColor="{StaticResource Surface}">
+    <Grid Padding="20,16" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="12">
+        <Label Text="Lịch sử quét" Style="{StaticResource Headline}" SemanticProperties.HeadingLevel="Level1" />
+        <ActivityIndicator Grid.Row="1" x:Name="LoadingLichSu" IsRunning="False" IsVisible="False" />
+        <Label Grid.Row="2" x:Name="LblTrangThai" IsVisible="False" Style="{StaticResource Body}" />
+        <RefreshView Grid.Row="3" x:Name="RvLichSu" Refreshing="RvLichSu_Refreshing">
+            <CollectionView x:Name="CvLichSu" SelectionMode="None">
                 <CollectionView.ItemTemplate>
                     <DataTemplate>
-                        <Border StrokeShape="RoundRectangle 8" Margin="0,5" Padding="15" BackgroundColor="White">
-                            <VerticalStackLayout Spacing="4">
-                                <Label Text="{Binding MaContainer}" FontSize="18" FontAttributes="Bold"
-                                       TextColor="{StaticResource JadePrimary}" />
-                                <Label Text="{Binding ThoiGianQuet, StringFormat='{0:dd/MM/yyyy HH:mm}'}"
-                                       FontSize="13" TextColor="{StaticResource Gray500}" />
-                            </VerticalStackLayout>
-                        </Border>
+                        <Grid Padding="0,12,0,0" RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
+                            <Label Text="{Binding MaContainer}" Style="{StaticResource Title}" CharacterSpacing="1"
+                                   TextColor="{StaticResource PrimaryDark}" />
+                            <HorizontalStackLayout Grid.Row="1" Spacing="8">
+                                <Image Source="tab_lichsu.png" WidthRequest="16" HeightRequest="16" />
+                                <Label Text="{Binding GioQuetVietNam, StringFormat='{0:HH:mm   dd/MM/yyyy}'}" TextColor="{StaticResource Gray500}" />
+                            </HorizontalStackLayout>
+                            <BoxView Grid.Row="2" HeightRequest="1" Margin="0,8,0,0" />
+                        </Grid>
                     </DataTemplate>
                 </CollectionView.ItemTemplate>
             </CollectionView>
         </RefreshView>
-
     </Grid>
-
 </ContentPage>

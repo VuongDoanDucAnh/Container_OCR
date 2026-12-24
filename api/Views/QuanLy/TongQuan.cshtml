@@ -1,0 +1,134 @@
+@model TongQuanViewModel
+@{
+    ViewData["Trang"] = "tongquan";
+    ViewData["TieuDe"] = "Tổng quan";
+    var vn = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+}
+
+<div class="tieu-de-trang">
+    <div>
+        <h1>Điều phối hôm nay</h1>
+        <p class="phu">@Model.Ngay.ToString("dddd, dd/MM/yyyy", vn)</p>
+    </div>
+    <a class="nut-chinh" href="/quanly/don-hang">Xem toàn bộ đơn</a>
+</div>
+
+<div class="luoi-nghiep-vu">
+    <div class="cot-nghiep-vu">
+        <div class="khung">
+            <div class="khung-dau">
+                <h2>Đơn cần chú ý</h2>
+                <span class="nho">@Model.CanChuY.Count đơn cần xử lý</span>
+            </div>
+            @if (Model.CanChuY.Count == 0)
+            {
+                <p class="rong">Không có đơn nào cần chú ý.</p>
+            }
+            else
+            {
+                <div class="cuon-ngang" tabindex="0" role="region" aria-label="Bảng điều phối, có thể cuộn ngang">
+                    <table class="bang bang-nghiep-vu">
+                        <thead>
+                            <tr>
+                                <th scope="col">Mã đơn</th>
+                                <th scope="col">Tình trạng</th>
+                                <th scope="col">Khách hàng</th>
+                                <th scope="col">Tuyến</th>
+                                <th scope="col">Loại hàng</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var d in Model.CanChuY)
+                            {
+                                <tr>
+                                    <td><strong class="ma-don">@d.MaDon</strong></td>
+                                    <td>
+                                        @if (d.ChuaPhanCong)
+                                        {
+                                            <span class="huy-hieu khong">Chưa có tài xế</span>
+                                            <div><a class="lien-ket-viec nho" href="/quanly/don-hang/gan-tai-xe/@d.Id" aria-label="Gán tài xế cho đơn @d.MaDon">Gán tài xế</a></div>
+                                        }
+                                        else
+                                        {
+                                            <span class="huy-hieu cho">Tài xế chưa nhận chuyến</span>
+                                        }
+                                    </td>
+                                    <td>@d.TenKhachHang</td>
+                                    <td>@d.TenTuyen</td>
+                                    <td>@d.LoaiHang</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+
+        <div class="khung">
+            <div class="khung-dau">
+                <h2>Đang chạy trên đường</h2>
+            </div>
+            @if (Model.DangChay.Count == 0)
+            {
+                <p class="rong">Hiện chưa có chuyến nào đang chạy.</p>
+            }
+            else
+            {
+                <div class="cuon-ngang" tabindex="0" role="region" aria-label="Bảng điều phối, có thể cuộn ngang">
+                    <table class="bang bang-nghiep-vu">
+                        <thead>
+                            <tr>
+                                <th scope="col">Mã đơn</th>
+                                <th scope="col">Tuyến</th>
+                                <th scope="col">Tài xế</th>
+                                <th scope="col">Loại hàng</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var d in Model.DangChay)
+                            {
+                                <tr>
+                                    <td><strong class="ma-don">@d.MaDon</strong></td>
+                                    <td>
+                                        <div>@d.TenTuyen</div>
+                                        <div class="nho">@d.DiemDi → @d.DiemDen</div>
+                                    </td>
+                                    <td>
+                                        @foreach (var c in d.Chuyens.Where(x => x.TrangThai == TrangThaiChuyen.DangChay))
+                                        {
+                                            <div class="dong-chuyen">
+                                                <div>@c.MaTaiXe - @c.HoTenTaiXe</div>
+                                                @if (c.ThoiGianBatDau.HasValue)
+                                                {
+                                                    <div class="nho">Bắt đầu lúc @c.ThoiGianBatDau.Value.ToLocalTime().ToString("HH:mm")</div>
+                                                }
+                                            </div>
+                                        }
+                                    </td>
+                                    <td>@d.LoaiHang</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+    <section class="khung" aria-labelledby="tien-do-title">
+        <h2 id="tien-do-title">Tiến độ chuyến hôm nay</h2>
+        <strong class="so-lon">@Model.ChuyenHoanThanh / @Model.TongChuyen</strong>
+        <p class="phu">Chuyến hoàn thành (@Model.PhanTramHoanThanh%)</p>
+        <div class="tien-do" style="margin-top:10px" role="progressbar" aria-label="Tỷ lệ chuyến hoàn thành" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@Model.PhanTramHoanThanh">
+            <div class="tien-do-thanh" style="width: @(Model.PhanTramHoanThanh)%"></div>
+        </div>
+        <dl class="so-lieu">
+            <div class="dong-so-lieu"><dt>Tổng số đơn</dt><dd>@Model.TongDon</dd></div>
+            <div class="dong-so-lieu"><dt>Chưa có tài xế</dt><dd>@Model.DonChuaPhanCong</dd></div>
+            <div class="dong-so-lieu"><dt>Chờ tài xế nhận</dt><dd>@Model.ChuyenChuaNhan</dd></div>
+            <div class="dong-so-lieu"><dt>Chuyến đang chạy</dt><dd>@Model.ChuyenDangChay</dd></div>
+            <div class="dong-so-lieu"><dt>Tài xế đang chạy</dt><dd>@Model.TaiXeDangChay</dd></div>
+            <div class="dong-so-lieu"><dt>Container đã quét</dt><dd>@Model.QuetHomNay</dd></div>
+            <div class="dong-so-lieu"><dt><a class="lien-ket-viec" href="/quanly/thong-bao">Tin nhắn chưa đọc</a></dt><dd>@Model.TinChuaDoc</dd></div>
+        </dl>
+    </section>
+</div>

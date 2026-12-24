@@ -1,57 +1,55 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="App_OCR.MainPage"
-             BackgroundColor="{StaticResource JadeSoft}">
-
+             x:Class="App_OCR.MainPage" BackgroundColor="{StaticResource Surface}"
+             NavigationPage.HasNavigationBar="False" Shell.NavBarIsVisible="False"
+             Shell.TabBarIsVisible="False" Shell.FlyoutBehavior="Disabled">
     <ScrollView>
-        <VerticalStackLayout
-        Padding="30,0"
-        Spacing="15"
-        VerticalOptions="Center">
-
-            <Label
-            Text="Đăng Nhập"
-            FontSize="40"
-            TextColor="{StaticResource JadeDark}"
-            HorizontalOptions="Center" />
-
-            <Entry
-            x:Name="EntryUsername"
-            Placeholder="Username" />
-
-            <Entry
-            x:Name="EntryPassword"
-            Placeholder="Password"
-            IsPassword="True" />
-
-            <Button
-            x:Name="BtnLogin"
-            Text="Đăng nhập"
-            BackgroundColor="{StaticResource JadePrimary}"
-            TextColor="White"
-            Clicked="BtnLogin_Clicked" />
-
-            <ActivityIndicator
-            x:Name="LoadingLogin"
-            IsRunning="False"
-            IsVisible="False"
-            Color="{StaticResource JadePrimary}" />
-            <Label Text="Chưa có tài khoản? Đăng ký ngay"
-             TextColor="{StaticResource JadePrimary}"
-                HorizontalOptions="Center" Margin="0,10,0,0">
-                <Label.GestureRecognizers>
-                    <TapGestureRecognizer Tapped="LblDangKy_Tapped" />
-                </Label.GestureRecognizers>
+        <VerticalStackLayout Padding="24,32,24,24" Spacing="16" MaximumWidthRequest="480">
+            <HorizontalStackLayout Spacing="12">
+                <Border BackgroundColor="{StaticResource Primary}" StrokeThickness="0" WidthRequest="60" HeightRequest="60">
+                    <Image Source="logo_aoda.png" />
+                </Border>
+                <VerticalStackLayout VerticalOptions="Center">
+                    <Label Text="AoDA" Style="{StaticResource Headline}" TextColor="{StaticResource PrimaryDark}" />
+                    <Label Text="Ứng dụng tài xế" Style="{StaticResource Caption}" />
+                </VerticalStackLayout>
+            </HorizontalStackLayout>
+            <Label Text="Đăng nhập" Style="{StaticResource Headline}" Margin="0,8,0,0" SemanticProperties.HeadingLevel="Level1" />
+            <VerticalStackLayout Spacing="4">
+                <Label Text="Tên đăng nhập" Style="{StaticResource FieldLabel}" />
+                <Border Stroke="#7D858E" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="White" Padding="8,0" MinimumHeightRequest="48">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EntryUsername}, Path=IsFocused, x:DataType=Entry}" Value="True">
+                            <Setter Property="Stroke" Value="#1D4E89" />
+                            <Setter Property="StrokeThickness" Value="2" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Entry BackgroundColor="White" TextColor="#1B1F23" PlaceholderColor="#5B6168" x:Name="EntryUsername" ReturnType="Next"
+                       IsSpellCheckEnabled="False" IsTextPredictionEnabled="False" />
+                </Border>
+            </VerticalStackLayout>
+            <VerticalStackLayout Spacing="4">
+                <Label Text="Mật khẩu" Style="{StaticResource FieldLabel}" />
+                <Border Stroke="#7D858E" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="White" Padding="8,0" MinimumHeightRequest="48">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EntryPassword}, Path=IsFocused, x:DataType=Entry}" Value="True">
+                            <Setter Property="Stroke" Value="#1D4E89" />
+                            <Setter Property="StrokeThickness" Value="2" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Entry BackgroundColor="White" TextColor="#1B1F23" PlaceholderColor="#5B6168" x:Name="EntryPassword" IsPassword="True" ReturnType="Done" />
+                </Border>
+            </VerticalStackLayout>
+            <Label x:Name="LblResult" Text="" TextColor="{StaticResource StatusErrorText}">
+                <Label.Triggers>
+                    <Trigger TargetType="Label" Property="Text" Value=""><Setter Property="IsVisible" Value="False" /></Trigger>
+                </Label.Triggers>
             </Label>
-
-            <Label
-            x:Name="LblResult"
-            Text=""
-            TextColor="Red"
-            HorizontalOptions="Center" />
-
+            <ActivityIndicator x:Name="LoadingLogin" IsRunning="False" IsVisible="False" SemanticProperties.Description="Đang đăng nhập" />
+            <Button x:Name="BtnLogin" Text="Đăng nhập" Clicked="BtnLogin_Clicked" />
+            <Button x:Name="BtnGoogle" Text="Đăng nhập bằng Google" Style="{StaticResource SecondaryAction}" Clicked="BtnGoogle_Clicked" />
+            <Button Text="Đăng ký tài khoản" TextColor="{StaticResource Primary}" BackgroundColor="Transparent" Clicked="LblDangKy_Tapped" />
         </VerticalStackLayout>
     </ScrollView>
-
 </ContentPage>

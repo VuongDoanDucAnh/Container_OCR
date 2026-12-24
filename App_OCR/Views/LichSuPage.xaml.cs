@@ -6,7 +6,8 @@ namespace App_OCR;
 public partial class LichSuPage : ContentPage
 {
     private readonly HttpClient _httpClient = new();
-    private const string ApiBaseUrl = "http://10.0.2.2:5232";
+    private const string ApiBaseUrl = ApiCauHinh.DiaChiApi;
+    private AppShell.PhienTaiXe? _phienHienThi;
 
     public LichSuPage()
     {
@@ -27,6 +28,14 @@ public partial class LichSuPage : ContentPage
 
     private async Task TaiDuLieuAsync(bool hienSpinnerToanTrang)
     {
+        if (Shell.Current is not AppShell shell) return;
+        if (!shell.LaPhienHienTai(_phienHienThi))
+        {
+            CvLichSu.ItemsSource = null;
+            LblTrangThai.IsVisible = false;
+            _phienHienThi = null;
+        }
+        AppShell.PhienTaiXe? phien = null;
         if (hienSpinnerToanTrang)
         {
             LoadingLichSu.IsVisible = true;
@@ -35,26 +44,38 @@ public partial class LichSuPage : ContentPage
 
         try
         {
-            var token = await SecureStorage.Default.GetAsync("jwt_token");
+            phien = await shell.LayPhienAsync();
+            if (phien is null || !shell.LaPhienHienTai(phien)) return;
+            if (phien != _phienHienThi) CvLichSu.ItemsSource = null;
+            _phienHienThi = phien;
 
             using var yeuCau = new HttpRequestMessage(HttpMethod.Get, $"{ApiBaseUrl}/api/container/lich-su");
-            yeuCau.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            yeuCau.Headers.Authorization = new AuthenticationHeaderValue("Bearer", phien.Jwt);
 
-            var phanHoi = await _httpClient.SendAsync(yeuCau);
+            using var phanHoi = await _httpClient.SendAsync(yeuCau, phien.Huy);
+            if (!shell.LaPhienHienTai(phien)) return;
 
             if (phanHoi.IsSuccessStatusCode)
             {
-                var danhSach = await phanHoi.Content.ReadFromJsonAsync<List<LichSuItem>>();
+                var danhSach = await phanHoi.Content.ReadFromJsonAsync<List<LichSuItem>>(phien.Huy);
+                if (!shell.LaPhienHienTai(phien)) return;
                 CvLichSu.ItemsSource = danhSach;
+                LblTrangThai.Text = "Chưa có lượt quét";
+                LblTrangThai.IsVisible = danhSach is not { Count: > 0 };
             }
             else
             {
-                LblTrangThai.Text = $"Không tải được lịch sử: {phanHoi.StatusCode}";
+                LblTrangThai.Text = phanHoi.StatusCode == System.Net.HttpStatusCode.Unauthorized
+                    ? "Phiên đã hết hạn. Đăng nhập lại."
+                    : "Chưa cập nhật được lịch sử. Kéo xuống để thử lại.";
+                LblTrangThai.IsVisible = true;
             }
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            LblTrangThai.Text = $"Lỗi kết nối: {ex.Message}";
+            if (phien is not null && !shell.LaPhienHienTai(phien)) return;
+            LblTrangThai.Text = "Chưa cập nhật được lịch sử. Kiểm tra kết nối rồi kéo xuống để thử lại.";
+            LblTrangThai.IsVisible = true;
         }
         finally
         {
@@ -69,4 +90,8 @@ public class LichSuItem
     public string? MaContainer { get; set; }
     public bool ChecksumHopLe { get; set; }
     public DateTime? ThoiGianQuet { get; set; }
+    public DateTimeOffset? GioQuetVietNam => ThoiGianQuet is DateTime gio
+        ? new DateTimeOffset(gio.Kind == DateTimeKind.Local ? gio.ToUniversalTime() : DateTime.SpecifyKind(gio, DateTimeKind.Utc))
+            .ToOffset(TimeSpan.FromHours(7))
+        : null;
 }

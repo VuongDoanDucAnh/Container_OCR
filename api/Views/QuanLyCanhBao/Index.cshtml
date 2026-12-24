@@ -1,0 +1,127 @@
+@model CanhBaoViewModel
+@using DoAnOlympics.Api.Controllers
+@using DoAnOlympics.Api.Models
+@{
+    ViewData["Trang"] = "ketoan";
+    ViewData["TieuDe"] = "Cảnh báo ODO";
+    var thongBao = TempData["ThongBao"] as string;
+    var loi = TempData["Loi"] as string;
+}
+
+<style>
+    .bang-canh-bao { min-width: 810px; }
+    .bang-canh-bao .cot-canh-bao { min-width: 144px; }
+    .bang-canh-bao .cot-xu-ly { min-width: 190px; }
+    .canh-bao-phu { display: block; margin-top: 5px; overflow-wrap: anywhere; }
+    .giai-trinh { margin-top: 8px; overflow-wrap: anywhere; }
+    .xu-ly-canh-bao textarea { width: 100%; margin-bottom: 8px; }
+    .bao-ket-qua-canh-bao { margin: 0 0 12px; color: #176138; font-weight: 600; }
+</style>
+
+<div class="tieu-de-trang">
+    <div>
+        <h1>Cảnh báo ODO và quãng đường</h1>
+        <p class="phu">Tạm giữ giải chi xăng dầu khi tài xế còn cảnh báo chờ xử lý.</p>
+    </div>
+    <a class="nut-phu" href="/quanly/ke-toan/chi-phi">Quay lại chi phí</a>
+</div>
+
+<nav class="thanh-muc-con" aria-label="Trạng thái cảnh báo">
+    <a href="/quanly/canh-bao?driverId=@Model.DriverId" aria-current="@(!Model.TatCa ? "page" : null)">Chờ xử lý</a>
+    <a href="/quanly/canh-bao?tatCa=true&amp;driverId=@Model.DriverId" aria-current="@(Model.TatCa ? "page" : null)">Tất cả</a>
+</nav>
+
+<section class="khung" aria-labelledby="danh-sach-canh-bao-title">
+    <div class="khung-dau">
+        <h2 id="danh-sach-canh-bao-title">@(Model.TatCa ? "Tất cả cảnh báo" : "Cảnh báo chờ xử lý")</h2>
+        <span class="nho">@Model.DanhSach.Count cảnh báo</span>
+    </div>
+    @if (!string.IsNullOrEmpty(thongBao))
+    {
+        <p class="bao-ket-qua-canh-bao" role="status">@thongBao</p>
+    }
+    @if (!string.IsNullOrEmpty(loi))
+    {
+        <p class="loi" role="alert">@loi</p>
+    }
+
+    @if (Model.DanhSach.Count == 0)
+    {
+        <p class="rong">@(Model.TatCa ? "Chưa có cảnh báo." : "Không có cảnh báo chờ xử lý.")</p>
+    }
+    else
+    {
+        <div class="cuon-ngang" tabindex="0" role="region" aria-label="Bảng cảnh báo, có thể cuộn ngang">
+            <table class="bang bang-canh-bao">
+                <thead>
+                    <tr>
+                        <th scope="col" class="cot-canh-bao">Trạng thái</th>
+                        <th scope="col" class="cot-canh-bao">Tài xế và đơn</th>
+                        <th scope="col">Nội dung cảnh báo</th>
+                        <th scope="col" class="cot-xu-ly">Xử lý</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in Model.DanhSach)
+                    {
+                        <tr>
+                            <td>
+                                @if (c.TrangThai == TrangThaiCanhBao.Mo)
+                                {
+                                    <span class="huy-hieu cho">Chờ xử lý</span>
+                                }
+                                else
+                                {
+                                    <span class="huy-hieu xong">Đã xử lý</span>
+                                }
+                                <span class="nho canh-bao-phu">@(GioVietNam.HienThi(c.ThoiGianTao, "dd/MM/yyyy HH:mm"))</span>
+                            </td>
+                            <td>
+                                <strong>@c.HoTen</strong>
+                                <span class="nho canh-bao-phu">@c.MaTaiXe</span>
+                                <span class="ma-don canh-bao-phu">@c.MaDon</span>
+                                <span class="nho">@c.TenTuyen</span>
+                            </td>
+                            <td>
+                                <strong>@(c.Loai == LoaiCanhBao.OdoDauLech ? "ODO đầu chuyến lệch" : "Quãng đường lệch")</strong>
+                                <div class="canh-bao-phu">@c.MoTa</div>
+                                <div class="giai-trinh">
+                                    @if (string.IsNullOrWhiteSpace(c.GhiChuTaiXe))
+                                    {
+                                        <span class="nho">Chưa giải trình</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="nho">Giải trình của tài xế</span>
+                                        <div>@c.GhiChuTaiXe</div>
+                                    }
+                                </div>
+                            </td>
+                            <td>
+                                @if (c.TrangThai == TrangThaiCanhBao.Mo)
+                                {
+                                    <form method="post" action="/quanly/canh-bao/@c.Id/xu-ly" class="xu-ly-canh-bao">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="rowVersion" value="@c.RowVersion" />
+                                        <input type="hidden" name="driverId" value="@Model.DriverId" />
+                                        <input type="hidden" name="tatCa" value="@(Model.TatCa ? "true" : "false")" />
+                                        <div class="truong">
+                                            <label for="ghi-chu-canh-bao-@c.Id">Ghi chú xử lý</label>
+                                            <textarea id="ghi-chu-canh-bao-@c.Id" class="o-nhap" name="ghiChu" rows="2" maxlength="500" required></textarea>
+                                        </div>
+                                        <button type="submit" class="nut-chinh">Đánh dấu đã xử lý</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <div>@c.GhiChuQuanLy</div>
+                                    <span class="nho canh-bao-phu">@(GioVietNam.HienThi(c.ThoiGianXuLy, "dd/MM/yyyy HH:mm"))</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

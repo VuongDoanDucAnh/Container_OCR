@@ -1,10 +1,61 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             x:Class="App_OCR.TrangChuPage">
-
-    <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center">
-        <Label Text="Trang chủ" FontSize="18" />
-    </VerticalStackLayout>
-
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml" x:Class="App_OCR.TrangChuPage"
+             BackgroundColor="{StaticResource Surface}">
+    <Grid x:Name="KhungTrangChu" Padding="20,16" RowDefinitions="Auto,*,Auto" ColumnDefinitions="*,0" RowSpacing="8">
+        <VerticalStackLayout Spacing="8">
+            <Label x:Name="LblLoiChao" Style="{StaticResource FieldLabel}" />
+            <Label Text="Chuyến hôm nay" Style="{StaticResource Headline}" SemanticProperties.HeadingLevel="Level1" />
+            <Label x:Name="LblNgay" Style="{StaticResource Caption}" />
+        </VerticalStackLayout>
+        <RefreshView Grid.Row="1" x:Name="RvTrangChu" Refreshing="RvTrangChu_Refreshing">
+            <CollectionView x:Name="CvChuyen" SelectionMode="None">
+                <CollectionView.EmptyView>
+                    <Border VerticalOptions="Start" BackgroundColor="{StaticResource PhotoSurface}" StrokeThickness="0" Padding="16,12">
+                        <HorizontalStackLayout Spacing="12">
+                            <Image Source="tab_trangchu.png" WidthRequest="24" HeightRequest="24" />
+                            <Label Text="Chưa được phân công chuyến" VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                    </Border>
+                </CollectionView.EmptyView>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate>
+                        <Border Padding="16" Margin="0,0,0,12" Stroke="{StaticResource FieldOutline}">
+                            <VerticalStackLayout Spacing="8">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <Label Text="{Binding MaDon}" Style="{StaticResource FieldLabel}" VerticalOptions="Center" />
+                                    <Border Grid.Column="1" BackgroundColor="{Binding MauTrangThai}" StrokeThickness="0" Padding="8,4">
+                                        <Label Text="{Binding NhanTrangThai}" TextColor="White" FontFamily="BeVietnamSemibold" FontSize="13" />
+                                    </Border>
+                                </Grid>
+                                <Label Text="{Binding TenTuyen}" Style="{StaticResource Title}" />
+                                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4">
+                                    <Label Text="Điểm đi" Style="{StaticResource Caption}" />
+                                    <Label Grid.Column="1" Text="{Binding DiemDi}" />
+                                    <Label Grid.Row="1" Text="Điểm đến" Style="{StaticResource Caption}" />
+                                    <Label Grid.Row="1" Grid.Column="1" Text="{Binding DiemDen}" />
+                                </Grid>
+                                <Label Text="{Binding LoaiHang}" />
+                                <Label Text="{Binding GhiChu}" IsVisible="{Binding CoGhiChu}" TextColor="{StaticResource StatusWaitText}" />
+                                <Button Text="Xác nhận đã nhận hàng" IsVisible="{Binding HienNutBatDau}" Clicked="BtnBatDau_Clicked" />
+                                <Button Text="Xác nhận kết thúc chuyến" IsVisible="{Binding HienNutHoanThanh}" Clicked="BtnHoanThanh_Clicked" />
+                                <Button Text="Chỉ đường" Style="{StaticResource SecondaryAction}" Clicked="BtnChiDuong_Clicked" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </RefreshView>
+        <ActivityIndicator x:Name="LoadingTrangChu" Grid.Row="1" IsRunning="False" IsVisible="False" VerticalOptions="Start" />
+        <ScrollView Grid.Row="2">
+            <VerticalStackLayout Spacing="12">
+                <BoxView HeightRequest="1" />
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+                    <VerticalStackLayout><Label Text="Đã quét hôm nay" Style="{StaticResource Caption}" /><Label x:Name="LblSoQuet" Style="{StaticResource Title}" /></VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1"><Label Text="Tin nhắn chưa đọc" Style="{StaticResource Caption}" /><Label x:Name="LblTinChuaDoc" Style="{StaticResource Title}" /></VerticalStackLayout>
+                </Grid>
+                <Button Text="Báo chi phí xăng dầu" Style="{StaticResource SecondaryAction}" Clicked="BtnChiPhi_Clicked" />
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
 </ContentPage>

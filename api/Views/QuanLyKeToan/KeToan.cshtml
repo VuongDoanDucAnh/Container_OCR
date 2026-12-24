@@ -1,0 +1,184 @@
+@model KeToanViewModel
+@{
+    ViewData["Trang"] = "ketoan";
+    ViewData["TieuDe"] = "Kế toán";
+    var vn = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+    var tuStr = Model.TuNgay.ToString("yyyy-MM-dd");
+    var denStr = Model.DenNgay.ToString("yyyy-MM-dd");
+    var tomTat = ViewBag.TomTat as string;
+    var loiTomTat = ViewBag.LoiTomTat as string;
+    var cauHoiAI = ViewBag.CauHoiAI as string;
+    var cauTraLoiAI = ViewBag.CauTraLoiAI as string;
+    var loiCauTraLoiAI = ViewBag.LoiCauTraLoiAI as string;
+}
+
+<style>
+    .o-hien-thi { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 7px; min-width: 0; }
+    .o-hien-thi input { min-width: 0; width: 100%; }
+    .o-hien-thi .gia-tri-hien-thi { display: none; position: absolute; top: 50%; left: 11px; transform: translateY(-50%); pointer-events: none; font-weight: 400; }
+    .o-hien-thi.co-gia-tri:not(:focus-within) .gia-tri-hien-thi { display: block; }
+    .o-hien-thi.co-gia-tri:not(:focus-within) input { color: transparent; }
+    .o-hien-thi.co-gia-tri:not(:focus-within) input::-webkit-datetime-edit { opacity: 0; }
+    .o-hien-thi .don-vi { white-space: nowrap; }
+    .o-hien-thi.co-gia-tri:not(:focus-within) .don-vi { visibility: hidden; }
+</style>
+
+<div class="tieu-de-trang">
+    <div>
+        <h1>Kế toán</h1>
+    </div>
+</div>
+
+<nav class="thanh-muc-con" aria-label="Phân hệ kế toán">
+    <a href="/quanly/ke-toan" aria-current="page">Bảng lương</a>
+    <a href="/quanly/ke-toan/chi-phi">Chi phí phát sinh</a>
+    <a href="/quanly/ke-toan/bao-cao-thang">Báo cáo tháng</a>
+</nav>
+
+<div class="luoi-nghiep-vu">
+    <section class="khung" aria-labelledby="bang-luong-title">
+        <div class="khung-dau">
+            <h2 id="bang-luong-title">Bảng lương theo tài xế</h2>
+        </div>
+        <form method="get" action="/quanly/ke-toan" class="bo-loc-ngay bo-loc-luong">
+            <label class="truong">Từ ngày
+                <span class="o-hien-thi" data-hien-thi-gia-tri>
+                    <input type="date" name="tuNgay" value="@tuStr" />
+                    <span class="gia-tri-hien-thi" aria-hidden="true"></span>
+                </span>
+            </label>
+            <label class="truong">Đến ngày
+                <span class="o-hien-thi" data-hien-thi-gia-tri>
+                    <input type="date" name="denNgay" value="@denStr" />
+                    <span class="gia-tri-hien-thi" aria-hidden="true"></span>
+                </span>
+            </label>
+            <button type="submit" class="nut-chinh">Xem bảng lương</button>
+        </form>
+
+        @if (Model.BangLuong.Count == 0)
+        {
+            <p class="rong">Chưa có bảng lương trong kỳ này.</p>
+        }
+        else
+        {
+            <div class="cuon-ngang" tabindex="0" role="region" aria-label="Bảng lương, có thể cuộn ngang">
+                <table class="bang bang-nghiep-vu">
+                    <thead>
+                        <tr>
+                            <th scope="col">Mã tài xế</th>
+                            <th scope="col">Họ tên</th>
+                            <th scope="col" class="cot-so">Container hợp lệ</th>
+                            <th scope="col" class="cot-so">Chưa phân loại</th>
+                            <th scope="col" class="cot-so">Tổng tiền</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var d in Model.BangLuong)
+                        {
+                            <tr>
+                                <td><strong class="ma-don">@d.MaTaiXe</strong></td>
+                                <td>@d.HoTen</td>
+                                <td class="cot-so">@d.SoContainer</td>
+                                <td class="cot-so">
+                                    @d.SoChuaPhanLoai
+                                    @if (d.SoChuaPhanLoai > 0)
+                                    {
+                                        <div><span class="huy-hieu khong">Cần bổ sung loại hình</span></div>
+                                    }
+                                </td>
+                                <td class="cot-so ma-don"><strong>@d.TongTien.ToString("N0", vn) đ</strong></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <form method="post" action="/quanly/ke-toan/tom-tat" class="nhom-nut" style="margin-top:16px">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="tuNgay" value="@tuStr" />
+                <input type="hidden" name="denNgay" value="@denStr" />
+                <button type="submit" class="nut-phu">Tóm tắt bằng AI</button>
+            </form>
+
+            @if (!string.IsNullOrEmpty(tomTat))
+            {
+                <section class="tra-loi" aria-label="Tóm tắt AI">@tomTat</section>
+            }
+            @if (!string.IsNullOrEmpty(loiTomTat))
+            {
+                <p class="loi" role="alert">@loiTomTat</p>
+            }
+        }
+    </section>
+
+    <div class="cot-nghiep-vu">
+        <details class="khung">
+            <summary>Giá cước theo loại hình</summary>
+            <div class="noi-dung-cong-cu">
+                <p class="phu">Giá mỗi container</p>
+                @foreach (var lh in Model.DsLoaiHinh)
+                {
+                    <form method="post" action="/quanly/ke-toan/gia-cuoc/@lh.Id" class="dong-gia">
+                        @Html.AntiForgeryToken()
+                        <label class="truong">
+                            @lh.Ten
+                            <span class="o-hien-thi" data-hien-thi-gia-tri>
+                                <input class="o-nhap" type="number" name="donGiaMoi" value="@lh.DonGia" step="1000" min="0" />
+                                <span class="gia-tri-hien-thi" aria-hidden="true"></span>
+                                <span class="nho don-vi" aria-hidden="true">đ</span>
+                            </span>
+                        </label>
+                        <button type="submit" class="nut-phu" aria-label="Lưu giá cước @lh.Ten">Lưu</button>
+                    </form>
+                }
+            </div>
+        </details>
+        <details class="khung" open="@(!string.IsNullOrEmpty(cauTraLoiAI) || !string.IsNullOrEmpty(loiCauTraLoiAI) || !string.IsNullOrEmpty(cauHoiAI))">
+            <summary>Trợ lý kế toán</summary>
+            <div class="noi-dung-cong-cu">
+                <p class="phu">Lợi nhuận theo tuyến chưa trừ tiền dầu.</p>
+                <form method="post" action="/quanly/ke-toan/hoi-ai" style="margin-top:10px">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="tuNgay" value="@tuStr" />
+                    <input type="hidden" name="denNgay" value="@denStr" />
+                    <div class="truong">
+                        <label for="cau-hoi-ke-toan">Câu hỏi</label>
+                        <textarea id="cau-hoi-ke-toan" class="o-nhap" name="cauHoi" rows="3" placeholder="Tuyến nào có lợi nhuận tạm tính cao nhất?">@cauHoiAI</textarea>
+                    </div>
+                    <button type="submit" class="nut-phu" style="margin-top:8px">Gửi câu hỏi</button>
+                </form>
+                @if (!string.IsNullOrEmpty(cauTraLoiAI))
+                {
+                    <p class="tra-loi">@cauTraLoiAI</p>
+                }
+                @if (!string.IsNullOrEmpty(loiCauTraLoiAI))
+                {
+                    <p class="loi" role="alert">@loiCauTraLoiAI</p>
+                }
+            </div>
+        </details>
+    </div>
+</div>
+
+<script>
+    (() => {
+        const dinhDangTien = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
+
+        document.querySelectorAll('[data-hien-thi-gia-tri]').forEach(khung => {
+            const oNhap = khung.querySelector('input');
+            const hienThi = khung.querySelector('.gia-tri-hien-thi');
+
+            function capNhat() {
+                const coGiaTri = oNhap.value !== '';
+                khung.classList.toggle('co-gia-tri', coGiaTri);
+                hienThi.textContent = !coGiaTri ? '' : oNhap.type === 'date'
+                    ? oNhap.value.split('-').reverse().join('/')
+                    : dinhDangTien.format(oNhap.valueAsNumber) + '\u00a0đ';
+            }
+
+            oNhap.addEventListener('input', capNhat);
+            oNhap.addEventListener('change', capNhat);
+            capNhat();
+        });
+    })();
+</script>

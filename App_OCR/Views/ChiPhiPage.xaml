@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="App_OCR.ChiPhiPage" Title="Chi phí xăng dầu" BackgroundColor="{StaticResource Surface}">
+    <Grid RowDefinitions="3*,Auto,*" SafeAreaEdges="SoftInput">
+        <ScrollView x:Name="VungNhapChiPhi">
+            <VerticalStackLayout Padding="20,16" Spacing="12">
+                <Label Text="Chi phí xăng dầu" Style="{StaticResource Headline}" SemanticProperties.HeadingLevel="Level1" />
+                <Button x:Name="BtnQuetHoaDon" Text="Quét hóa đơn" ImageSource="tab_chuphinh.png"
+                        ContentLayout="Left,8" Style="{StaticResource SecondaryAction}" Clicked="BtnQuetHoaDon_Clicked" />
+                <Label Text="Số tiền đã chi" Style="{StaticResource FieldLabel}" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Border Stroke="#7D858E" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="White" Padding="8,0" MinimumHeightRequest="48">
+                        <Border.Triggers>
+                            <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EdSoTien}, Path=IsFocused, x:DataType=Entry}" Value="True">
+                                <Setter Property="Stroke" Value="#1D4E89" />
+                                <Setter Property="StrokeThickness" Value="2" />
+                            </DataTrigger>
+                        </Border.Triggers>
+                        <Entry BackgroundColor="White" TextColor="#1B1F23" PlaceholderColor="#5B6168" x:Name="EdSoTien" Placeholder="0" Keyboard="Numeric" ReturnType="Next" FontSize="22" />
+                    </Border>
+                    <Label Grid.Column="1" Text="đ" VerticalOptions="Center" />
+                </Grid>
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="4">
+                    <Label Text="Đơn giá (đ/lít)" Style="{StaticResource FieldLabel}" />
+                    <Label Grid.Column="1" Text="Số lít" Style="{StaticResource FieldLabel}" />
+                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+                        <Border Stroke="#7D858E" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="White" Padding="8,0" MinimumHeightRequest="48">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EdGiaDau}, Path=IsFocused, x:DataType=Entry}" Value="True">
+                                    <Setter Property="Stroke" Value="#1D4E89" />
+                                    <Setter Property="StrokeThickness" Value="2" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <Entry BackgroundColor="White" TextColor="#1B1F23" PlaceholderColor="#5B6168" x:Name="EdGiaDau" Placeholder="0" Keyboard="Numeric" ReturnType="Next" />
+                        </Border>
+                    </Grid>
+                    <Grid Grid.Row="1" Grid.Column="1" ColumnDefinitions="*,Auto">
+                        <Border Stroke="#7D858E" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="White" Padding="8,0" MinimumHeightRequest="48">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EdSoLit}, Path=IsFocused, x:DataType=Entry}" Value="True">
+                                    <Setter Property="Stroke" Value="#1D4E89" />
+                                    <Setter Property="StrokeThickness" Value="2" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <Entry BackgroundColor="White" TextColor="#1B1F23" PlaceholderColor="#5B6168" x:Name="EdSoLit" Placeholder="0" Keyboard="Numeric" ReturnType="Next" />
+                        </Border>
+                    </Grid>
+                </Grid>
+                <Label Text="Nhập số tiền nguyên. Số lít có thể dùng dấu phẩy hoặc dấu chấm." Style="{StaticResource Caption}" />
+                <Label Text="Ghi chú" Style="{StaticResource FieldLabel}" />
+                <Border Stroke="#7D858E" StrokeThickness="1" StrokeShape="RoundRectangle 8" BackgroundColor="White" Padding="8,0" MinimumHeightRequest="48">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding Source={x:Reference EdGhiChu}, Path=IsFocused, x:DataType=Entry}" Value="True">
+                            <Setter Property="Stroke" Value="#1D4E89" />
+                            <Setter Property="StrokeThickness" Value="2" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Entry BackgroundColor="White" TextColor="#1B1F23" PlaceholderColor="#5B6168" x:Name="EdGhiChu" ReturnType="Done" />
+                </Border>
+                <Button x:Name="BtnGuiChiPhi" Text="Gửi chi phí" Clicked="BtnGuiChiPhi_Clicked" />
+                <Label x:Name="LblKetQua" Text="">
+                    <Label.Triggers>
+                        <Trigger TargetType="Label" Property="Text" Value=""><Setter Property="IsVisible" Value="False" /></Trigger>
+                    </Label.Triggers>
+                </Label>
+            </VerticalStackLayout>
+        </ScrollView>
+        <VerticalStackLayout Grid.Row="1" Padding="20,0" Spacing="8">
+            <BoxView HeightRequest="1" />
+            <Label Text="Chi phí đã gửi" Style="{StaticResource Title}" SemanticProperties.HeadingLevel="Level2" />
+        </VerticalStackLayout>
+        <RefreshView Grid.Row="2" x:Name="RvChiPhi" Refreshing="RvChiPhi_Refreshing">
+            <CollectionView x:Name="CvChiPhi" Margin="20,4,20,0" SelectionMode="None">
+                <CollectionView.EmptyView>
+                    <Label Text="Chưa có chi phí đã gửi" Padding="0,8" TextColor="{StaticResource Gray500}" />
+                </CollectionView.EmptyView>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate>
+                        <VerticalStackLayout Padding="0,8" Spacing="4">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Label Text="{Binding SoTienHienThi}" Style="{StaticResource Title}" />
+                                <Label Grid.Column="1" Text="{Binding TrangThaiHienThi}" TextColor="{Binding MauTrangThai}" VerticalOptions="Center" />
+                            </Grid>
+                            <Label Text="{Binding ChiTietHienThi}" />
+                            <Label Text="{Binding GhiChu}" IsVisible="{Binding CoGhiChu}" />
+                            <Label Text="{Binding ThoiGianHienThi}" Style="{StaticResource Caption}" />
+                            <BoxView HeightRequest="1" />
+                        </VerticalStackLayout>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </RefreshView>
+    </Grid>
+</ContentPage>
